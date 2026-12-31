@@ -21,6 +21,7 @@ FONTS = [
     ("serif48", "Newsreader-Regular", 48, LETTERS),
     ("serif44", "Newsreader-Regular", 44, LETTERS),
     ("serif35", "Newsreader-Regular", 35, CHARS),
+    ("serif32", "Newsreader-Regular", 32, CHARS),
     ("medium44", "Inter-Medium", 44, string.ascii_lowercase),
     ("medium30", "Inter-Medium", 30, CHARS),
     ("regular28", "Inter-Regular", 28, CHARS),

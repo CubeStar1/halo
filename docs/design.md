@@ -35,7 +35,7 @@ Newsreader Regular for headings, typed text and replies. Inter Regular/Medium fo
 
 **Thinking:** ring 104 px, one turn every 1.6 s, with "Thinking" size 29 muted, 30 px below; the pair is centred. Lower the frame rate if it drains the battery or stutters.
 
-**Answer:** question bubble 73, 42, 270, 50, radius 25, raised surface, size 23, cut with an ellipsis. Reply left-aligned from 50, 108, width 322, Newsreader 34, line height 42. Reply button 178, 332, 60, 60, circular. Long replies scroll with UP/DOWN; keep lines inside the round edge. In a chat with several questions, "2 of 3" in muted 23 sits at y 24; UP at the top opens the previous question and DOWN at the end opens the next.
+**Answer:** (replaces the original image; see option A in `design/explorations/answer-question.png`) the whole question in a bubble (at most 7 lines), raised surface, radius 26, Inter 25 with 31 px lines, right edge at 346, top at 48. Answer left-aligned from x 56, width 308, Newsreader 32, line height 39, starting 30 px below the bubble. Scrolling moves the question away and shows 7 lines from y 90. The reply button, a 60 px circle centred at y 340, appears after the last line; START opens Follow up at any point. In a chat with several questions, "2 of 3" in muted 23 sits at y 24; UP at the top opens the previous question and DOWN at the end opens the next.
 
 **Follow up:** list: Type a reply, Tell me more, Shorter.
 
