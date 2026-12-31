@@ -11,7 +11,7 @@ from pydantic_ai.models.function import FunctionModel
 from halo.config import Settings
 from halo.llm import make_agent
 from halo.main import app
-from halo.text import clean, paginate
+from halo.text import clean, clean_markdown, paginate
 
 AUTH = {"Authorization": "Bearer secret"}
 
@@ -153,7 +153,7 @@ def test_long_answer_is_paged_and_small(client, fake):
     got = first.json()
     assert got["pages"] == 4
     pages = [client.get(f"/v1/chats/{got['chat']}?page={n}").json()["body"] for n in (1, 2, 3, 4)]
-    assert " ".join(pages) == fake.reply["body"].strip()
+    assert "".join(pages) == fake.reply["body"].strip()
     assert client.get(f"/v1/chats/{got['chat']}?page=5").status_code == 400
 
 
@@ -176,6 +176,22 @@ def test_unreadable_chat_file_is_skipped(fake, tmp_path):
 ])
 def test_clean(raw, want):
     assert clean(raw) == want
+
+
+@pytest.mark.parametrize("raw, want", [
+    ("Plain *soft* and **bold** `a_b*c*`", "Plain soft and **bold** `a_b*c*`"),
+    ("## **Title** ##\n\n* one\n  + two\n3) three", "# Title\n- one\n- two\n3. three"),
+    ("Run:\n```bash\nif x:\n    y \u2014 \u2018z\u2019\n\n```\nDone", "Run:\n```\nif x:\n  y - 'z'\n```\nDone"),
+    ("```\nnever closed", "```\nnever closed\n```"),
+    ("```\n```\nhi", "hi"),
+    ("an **unclosed bold and ` tick", "an unclosed bold and tick"),
+    ("| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n[l](http://x)", "a, b\n1, 2\nl"),
+    ("2*3*4 snake_case __b__ -5", "2*3*4 snake_case **b** -5"),
+    ("\U0001f600", ""),
+])
+def test_clean_markdown(raw, want):
+    assert clean_markdown(raw) == want
+    assert clean_markdown(want) == want
 
 
 def test_paginate_without_spaces():

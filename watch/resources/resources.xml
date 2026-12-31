@@ -8,12 +8,14 @@
     <bitmap id="Reply" filename="icons/reply.svg" packingFormat="png" dithering="none"/>
     <bitmap id="NoPhone" filename="icons/no_phone.svg" packingFormat="png" dithering="none"/>
 
-    <!-- Made by tools/make_fonts.py. Serif48 and Serif44 have only letters, space and apostrophe; Medium44 only a to z.
+    <!-- Made by tools/make_fonts.py. The Serif fonts have only letters, space and apostrophe; Medium44 only a to z.
          Fonts with glance scope can be used by the full app too. -->
     <font id="Serif48" filename="fonts/serif48.fnt" antialias="true"/>
     <font id="Serif44" filename="fonts/serif44.fnt" antialias="true"/>
     <font id="Serif35" filename="fonts/serif35.fnt" antialias="true"/>
-    <font id="Serif32" filename="fonts/serif32.fnt" antialias="true"/>
+    <font id="SemiBold28" filename="fonts/semibold28.fnt" antialias="true"/>
+    <font id="Mono25" filename="fonts/mono25.fnt" antialias="true"/>
+    <font id="Mono22" filename="fonts/mono22.fnt" antialias="true"/>
     <font id="Medium44" filename="fonts/medium44.fnt" antialias="true"/>
     <font id="Medium30" filename="fonts/medium30.fnt" antialias="true"/>
     <font id="Regular28" filename="fonts/regular28.fnt" antialias="true"/>

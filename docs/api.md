@@ -20,7 +20,7 @@ Finished (200):
 ```json
 {"chat": "a1", "title": "Why is the sky blue?", "q": "Why is the sky blue?", "body": "Air scatters blue light more than red, so blue reaches you from all over the sky.", "page": 1, "pages": 1, "turn": 1, "turns": 1}
 ```
-`q` is the cleaned-up question shown in the bubble. `title` names the chat in lists. `turn` counts questions in the chat from 1.
+`body` can contain `# ` headings, `- ` and `1. ` lists, `**bold**`, `` `code` `` and ``` code blocks, and nothing else of markdown. Joining the pages in order, with nothing between them, gives the whole answer. `q` is the cleaned-up question shown in the bubble. `title` names the chat in lists. `turn` counts questions in the chat from 1.
 
 Still working after a few seconds (202): `{"job": "j-19"}`
 
@@ -40,7 +40,7 @@ One question and answer from that chat, by default the last, in the same shape a
 `{"error": "upstream", "message": "Couldn't get an answer"}` with codes `auth`, `bad_request`, `upstream`. HTTP status: `auth` 401, `bad_request` 400 or 404, `upstream` 502 or 504. Messages must fit on two watch lines (about 40 characters).
 
 ## Prompt requirements
-- Answer directly in about 40 words of plain text. No markdown, emoji or preamble.
+- Answer directly in about 40 words, with simple markdown only where it helps. No tables, emoji or preamble.
 - Expect terse, misspelled input from a tiny keyboard and infer the meaning. If it is truly ambiguous, answer the likeliest reading.
 - `more`: up to about 150 words, split into pages by the server.
 - Send only recent turns as history, to keep cost and delay down.

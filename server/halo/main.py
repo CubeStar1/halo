@@ -20,7 +20,7 @@ from starlette.exceptions import HTTPException
 from . import llm
 from .config import Settings, get_settings
 from .store import Chat, Message, Store
-from .text import clean, one_line, paginate
+from .text import clean_markdown, one_line, paginate
 
 log = logging.getLogger("halo")
 JOB_TTL = 600
@@ -135,7 +135,7 @@ async def run(state: State, body: AskBody, chat: Chat | None) -> dict:
     except Exception:
         log.exception("Model call failed")
         raise ApiError(502, "upstream", "Couldn't get an answer")
-    text = clean(reply.body)
+    text = clean_markdown(reply.body)
     if not text:
         raise ApiError(502, "upstream", "Can't show that answer here")
     q = llm.LABELS.get(body.mode or "") or one_line(reply.q, 120) or one_line(body.text, 120)

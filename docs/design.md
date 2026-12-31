@@ -16,7 +16,7 @@ Screen: 416 x 416, round, centre (208, 208). Positions are x, y, width, height i
 | START marker | `#7A746A` |
 
 ## Type
-Newsreader Regular for headings, typed text and replies. Inter Regular/Medium for controls. The mockup uses many sizes; on the watch, merge to about four fonts to save memory. Suggested: Newsreader 48 and 35, Inter Medium 29, Inter Regular 25.
+Newsreader Regular for the greeting and screen titles. Inter for everything else, including typed text and replies. JetBrains Mono for code. The mockup uses many sizes; on the watch, merge to about four fonts to save memory. Suggested: Newsreader 48 and 35, Inter Medium 29, Inter Regular 25.
 
 ## Shared parts
 - **Ring symbol:** 44-unit box. Arc of radius 17, stroke 5, round ends, open at the upper right from about 0 to 40 degrees above horizontal, with a centre dot of radius 5.
@@ -26,7 +26,7 @@ Newsreader Regular for headings, typed text and replies. Inter Regular/Medium fo
 ## Screens
 **Home:** ring 42 px at 187, 62. "Good evening" Newsreader 50 at y 114, height 62 (changes with time of day). Input pill 34, 196, 348, 84, radius 42, with muted "Ask anything" at left (30 px padding) and a 34 px keyboard icon at right. "Quick" and "Chats" as plain text, size 26, in two 120 px halves of 88, 292, 240, 72.
 
-**Keyboard:** two layouts, switched with a 34 px keyboard icon. The choice is remembered and typed text is kept. Both have a text line in Newsreader 35 with a 3 x 36 accent cursor; long text shows its end, with a leading ellipsis. Positions are in `watch/source/Keys.mc`.
+**Keyboard:** two layouts, switched with a 34 px keyboard icon. The choice is remembered and typed text is kept. Both have a text line in Inter 28 with a 3 x 36 accent cursor; long text shows its end, with a leading ellipsis. Positions are in `watch/source/Keys.mc`.
 - **Full (default):** QWERTY, 54 px high keys, radius 11, about 3 mm wide on the watch. A tap picks the nearest key, and a light bubble above it shows the letter. Bottom row: 123, space, Send. Icon at the bottom centre. See `design/explorations/keyboard-qwerty.png`.
 - **Three letters per key:** the original design. Nine keys in a 3 x 3 grid from 32, 114, gap 8, key height 64, radius 24. Repeated taps within 900 ms cycle a key's letters. Bottom row: icon, delete, Send, 123.
 - **Digits:** the same 3 x 3 grid, with 0 at the bottom left and "abc" to go back.
@@ -35,7 +35,7 @@ Newsreader Regular for headings, typed text and replies. Inter Regular/Medium fo
 
 **Thinking:** ring 104 px, one turn every 1.6 s, with "Thinking" size 29 muted, 30 px below; the pair is centred. Lower the frame rate if it drains the battery or stutters.
 
-**Answer:** (replaces the original image; see option A in `design/explorations/answer-question.png`) the whole question in a bubble (at most 7 lines), raised surface, radius 26, Inter 25 with 31 px lines, right edge at 346, top at 48. Answer left-aligned from x 56, width 308, Newsreader 32, line height 39, starting 30 px below the bubble. Scrolling moves the question away and shows 7 lines from y 90. The reply button, a 60 px circle centred at y 340, appears after the last line; START opens Follow up at any point. In a chat with several questions, "2 of 3" in muted 23 sits at y 24; UP at the top opens the previous question and DOWN at the end opens the next.
+**Answer:** (replaces the original image; see option A in `design/explorations/answer-question.png`) the whole question in a bubble (at most 7 lines), raised surface, radius 26, Inter 25 with 31 px lines, right edge at 346, top at 48. Answer left-aligned from x 56, width 308, Inter 28, line height 38. Scrolling moves the question away and shows 7 lines from y 71. Markdown (see `design/explorations/answer-font.png`): bold and headings in Inter SemiBold 28; list markers muted, with wrapped lines indented; inline code in JetBrains Mono 25 on the raised surface; code blocks in JetBrains Mono 22, line height 30, 22 characters a line, on a raised surface with radius 14, wrapped lines indented by two. The reply button, a 60 px circle centred at y 340, appears after the last line; START opens Follow up at any point. In a chat with several questions, "2 of 3" in muted 23 sits at y 24; UP at the top opens the previous question and DOWN at the end opens the next.
 
 **Follow up:** list: Type a reply, Tell me more, Shorter.
 

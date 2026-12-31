@@ -227,7 +227,7 @@ class KeyboardView extends WatchUi.View {
 
     //! The typed text and cursor. Long text shows its end.
     private function drawText(dc as Dc, y as Number) as Void {
-        var font = Ui.font(Rez.Fonts.Serif35);
+        var font = Ui.font(Rez.Fonts.Regular28);
         var shown = text;
         var from = text.length() > 40 ? text.length() - 40 : 0;
         if (from > 0) {
@@ -239,7 +239,7 @@ class KeyboardView extends WatchUi.View {
         }
         var width = dc.getTextWidthInPixels(shown, font);
         var left = 208 - (width + 7) / 2;
-        Ui.text(dc, left, y, Rez.Fonts.Serif35, Ui.TEXT, shown, Ui.LEFT);
+        Ui.text(dc, left, y, Rez.Fonts.Regular28, Ui.TEXT, shown, Ui.LEFT);
         dc.setColor(Ui.ACCENT, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(left + width + 4, y - 18, 3, 36);
     }

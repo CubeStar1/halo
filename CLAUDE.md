@@ -54,7 +54,7 @@ Items marked (verify) come from general knowledge and were not checked against c
 - Replies do not stream to the watch.
 - No HTML or CSS. Text and shapes are drawn at pixel positions. Wrap text yourself, or use the SDK's text-fitting helpers.
 - Custom fonts are bitmap fonts, one per size, holding only the glyphs you include. The supplied fonts cover basic Latin only (up to U+00FF). `watch/tools/make_fonts.py` makes the bitmap fonts. The server asks for romanised replies and drops characters outside Latin.
-- The server strips markdown, emoji and unsupported characters (`server/halo/text.py`).
+- The server reduces answers to simple markdown and drops emoji and unsupported characters (`server/halo/text.py`). `watch/source/Markdown.mc` draws it. Change the two together.
 - The screen has 16-bit colour, so dark greys can pick up a tint. See `SURFACE` in `watch/source/Ui.mc`.
 - Every action must also work with the physical buttons, since touch can be turned off: START selects, UP/DOWN scroll, BACK goes back.
 - AMOLED: keep backgrounds pure black and avoid keeping the screen lit.
