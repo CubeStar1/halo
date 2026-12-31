@@ -26,17 +26,22 @@ Newsreader Regular for headings, typed text and replies. Inter Regular/Medium fo
 ## Screens
 **Home:** ring 42 px at 187, 62. "Good evening" Newsreader 50 at y 114, height 62 (changes with time of day). Input pill 34, 196, 348, 84, radius 42, with muted "Ask anything" at left (30 px padding) and a 34 px keyboard icon at right. "Quick" and "Chats" as plain text, size 26, in two 120 px halves of 88, 292, 240, 72.
 
-**Keyboard:** text line 73, 46, 270, 58, Newsreader 35, with a 3 x 36 accent cursor. Nine keys in a 3 x 3 grid from 32, 114, total width 352, gap 8, key height 64, radius 24: abc def ghi / jkl mno pqrs / tuv wxyz space. Repeated taps within 900 ms cycle a key's letters. Delete icon 140, 334, 56, 56. Send circle 220, 334, 56, 56 in accent. START also sends. Long text shows its end, with a leading ellipsis. Not designed yet: digits and punctuation (suggest long press).
+**Keyboard:** two layouts, switched with a 34 px keyboard icon. The choice is remembered and typed text is kept. Both have a text line in Newsreader 35 with a 3 x 36 accent cursor; long text shows its end, with a leading ellipsis. Positions are in `watch/source/Keys.mc`.
+- **Full (default):** QWERTY, 54 px high keys, radius 11, about 3 mm wide on the watch. A tap picks the nearest key, and a light bubble above it shows the letter. Bottom row: 123, space, Send. Icon at the bottom centre. See `design/explorations/keyboard-qwerty.png`.
+- **Three letters per key:** the original design. Nine keys in a 3 x 3 grid from 32, 114, gap 8, key height 64, radius 24. Repeated taps within 900 ms cycle a key's letters. Bottom row: icon, delete, Send, 123.
+- **Digits:** the same 3 x 3 grid, with 0 at the bottom left and "abc" to go back.
+- Repeated taps on space give . , ? ! ' -
+- Buttons: UP and DOWN choose a row, START enters it, UP and DOWN choose a key, START presses it, BACK leaves the row. With nothing highlighted, START sends.
 
 **Thinking:** ring 104 px, one turn every 1.6 s, with "Thinking" size 29 muted, 30 px below; the pair is centred. Lower the frame rate if it drains the battery or stutters.
 
-**Answer:** question bubble 73, 42, 270, 50, radius 25, raised surface, size 23, cut with an ellipsis. Reply left-aligned from 50, 108, width 322, Newsreader 34, line height 42. Reply button 178, 332, 60, 60, circular. Long replies scroll with UP/DOWN; keep lines inside the round edge.
+**Answer:** question bubble 73, 42, 270, 50, radius 25, raised surface, size 23, cut with an ellipsis. Reply left-aligned from 50, 108, width 322, Newsreader 34, line height 42. Reply button 178, 332, 60, 60, circular. Long replies scroll with UP/DOWN; keep lines inside the round edge. In a chat with several questions, "2 of 3" in muted 23 sits at y 24; UP at the top opens the previous question and DOWN at the end opens the next.
 
 **Follow up:** list: Type a reply, Tell me more, Shorter.
 
-**Quick asks:** list: Explain simply, Translate, Define a word. Each opens the keyboard, then sends its `mode`.
+**Quick asks:** list: Explain simply, Define a word. (The images also show Translate, which is left out for now.) Each opens the keyboard, then sends its `mode`.
 
-**Chats:** list of recent chat titles, newest first. Not designed yet: the empty state (suggest "No chats yet" in the list title style).
+**Chats:** list of recent chat titles, newest first. When empty: "No chats yet", muted 28, centred.
 
 **Phone not connected:** crossed-out phone icon 46 px at y 62, "No phone nearby" Newsreader 44 at y 118, "Move closer and open Garmin Connect" size 26 muted from y 178 on two lines, white pill "Try again" 103, 284, 210, 76, radius 38, dark text `#171614`.
 

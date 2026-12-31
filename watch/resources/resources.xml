@@ -1,0 +1,22 @@
+<resources>
+    <string id="AppName">Halo</string>
+    <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
+
+    <bitmap id="Keyboard" filename="icons/keyboard.svg" packingFormat="png" dithering="none"/>
+    <bitmap id="Delete" filename="icons/delete.svg" packingFormat="png" dithering="none"/>
+    <bitmap id="Send" filename="icons/send.svg" packingFormat="png" dithering="none"/>
+    <bitmap id="Reply" filename="icons/reply.svg" packingFormat="png" dithering="none"/>
+    <bitmap id="NoPhone" filename="icons/no_phone.svg" packingFormat="png" dithering="none"/>
+
+    <!-- Made by tools/make_fonts.py. Serif48 and Serif44 have only letters, space and apostrophe; Medium44 only a to z.
+         Fonts with glance scope can be used by the full app too. -->
+    <font id="Serif48" filename="fonts/serif48.fnt" antialias="true"/>
+    <font id="Serif44" filename="fonts/serif44.fnt" antialias="true"/>
+    <font id="Serif35" filename="fonts/serif35.fnt" antialias="true"/>
+    <font id="Medium44" filename="fonts/medium44.fnt" antialias="true"/>
+    <font id="Medium30" filename="fonts/medium30.fnt" antialias="true"/>
+    <font id="Regular28" filename="fonts/regular28.fnt" antialias="true"/>
+    <font id="Regular25" filename="fonts/regular25.fnt" antialias="true"/>
+    <font id="GlanceSerif" filename="fonts/glance_serif.fnt" antialias="true" scope="glance"/>
+    <font id="Regular23" filename="fonts/regular23.fnt" antialias="true" scope="glance"/>
+</resources>

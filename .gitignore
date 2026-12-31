@@ -9,3 +9,9 @@ bin/
 *.prg
 *.iq
 watch/source/Secrets.mc
+watch/source/ServerUrl.mc
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+server/data/

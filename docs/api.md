@@ -1,6 +1,8 @@
-# API proposal
+# API
 
-All requests: `Authorization: Bearer <watch token>`, JSON, over HTTPS. The top level of every response is a JSON object. Keep responses small: aim for under 2 KB, then tune on the real watch.
+Implemented in `server/halo/main.py`.
+
+All requests: `Authorization: Bearer <watch token>`, JSON, over HTTPS (plain HTTP on localhost). The top level of every response is a JSON object. Keep responses small: aim for under 2 KB, then tune on the real watch.
 
 ## POST /v1/ask
 ```json
@@ -8,16 +10,17 @@ All requests: `Authorization: Bearer <watch token>`, JSON, over HTTPS. The top l
 ```
 | Field | Notes |
 |---|---|
-| `id` | Made by the watch. Resending the same `id` must return the same result, not ask Claude twice. |
+| `id` | Made by the watch. Resending the same `id` must return the same result, not ask the model twice. After a failure, resending tries again. |
 | `chat` | Leave out to start a new chat. |
-| `mode` | Optional: `explain`, `translate`, `define`, `more`, `shorter`. |
-| `text` | Required, except for `more` and `shorter`, which act on the last reply. |
+| `mode` | Optional: `explain`, `define`, `more`, `shorter`. |
+| `turn` | Optional, for `more` and `shorter`: which answer they are about. Default is the last. |
+| `text` | At most 500 characters. Required, except for `more` and `shorter`, which act on the last reply. |
 
 Finished (200):
 ```json
-{"chat": "a1", "title": "Why is the sky blue?", "q": "Why is the sky blue?", "body": "Air scatters blue light more than red, so blue reaches you from all over the sky.", "page": 1, "pages": 1}
+{"chat": "a1", "title": "Why is the sky blue?", "q": "Why is the sky blue?", "body": "Air scatters blue light more than red, so blue reaches you from all over the sky.", "page": 1, "pages": 1, "turn": 1, "turns": 1}
 ```
-`q` is the cleaned-up question shown in the bubble. `title` names the chat in lists.
+`q` is the cleaned-up question shown in the bubble. `title` names the chat in lists. `turn` counts questions in the chat from 1.
 
 Still working after a few seconds (202): `{"job": "j-19"}`
 
@@ -30,11 +33,11 @@ Same responses as above. Poll about every 2 seconds, and give up after about 30.
 ```
 Newest first, at most 10.
 
-## GET /v1/chats/:id?page=1
-The last exchange in that chat, in the same shape as a finished answer. Also used to fetch later pages.
+## GET /v1/chats/:id?turn=1&page=1
+One question and answer from that chat, by default the last, in the same shape as a finished answer. Also used to fetch later pages.
 
 ## Errors
-`{"error": "limit", "message": "Daily limit reached"}` with codes `auth`, `limit`, `bad_request`, `upstream`. Messages must fit on two watch lines (about 40 characters).
+`{"error": "upstream", "message": "Couldn't get an answer"}` with codes `auth`, `bad_request`, `upstream`. HTTP status: `auth` 401, `bad_request` 400 or 404, `upstream` 502 or 504. Messages must fit on two watch lines (about 40 characters).
 
 ## Prompt requirements
 - Answer directly in about 40 words of plain text. No markdown, emoji or preamble.
