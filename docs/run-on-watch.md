@@ -27,7 +27,7 @@ cd watch
 uv run run.py --watch
 ```
 
-This creates `watch/bin/halo-watch.prg`. Do not use `halo.prg`, which is for the simulator and only works on the PC.
+This creates `watch/bin/halo-watch.prg`. Do not use `halo.prg`, which is for the simulator.
 
 ### 3. Copy it to the watch
 

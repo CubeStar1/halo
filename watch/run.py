@@ -1,8 +1,11 @@
 """Build Halo.
 
-uv run run.py          build and open in the simulator, using the server on localhost
-uv run run.py --watch  build for the real watch, using the address in server_url.txt,
-                       or the running ngrok tunnel if there is no such file
+uv run run.py          build and open in the simulator
+uv run run.py --local  the same, but using the server on this PC
+uv run run.py --watch  build for the real watch
+
+The server address comes from server_url.txt. Without that file, the simulator
+uses the server on this PC, and the watch build uses the running ngrok tunnel.
 """
 
 import json
@@ -16,13 +19,13 @@ from urllib.request import urlopen
 DEVICE = "fr265"
 WATCH = Path(__file__).resolve().parent
 URL_FILE = WATCH / "server_url.txt"
+LOCAL = "http://localhost:8000"
 SDK = Path((Path(os.environ["APPDATA"]) / "Garmin/ConnectIQ/current-sdk.cfg").read_text().strip()) / "bin"
 
 
-def server_url() -> str:
-    """The deployed server if there is one, otherwise the ngrok tunnel."""
+def deployed_url() -> str | None:
     if not URL_FILE.exists():
-        return tunnel_url()
+        return None
     url = URL_FILE.read_text(encoding="utf-8-sig").strip().rstrip("/")
     if not url.startswith("https://"):
         sys.exit(f"{URL_FILE.name} must hold one address that starts with https://")
@@ -73,8 +76,10 @@ def simulate(prg: Path) -> None:
 
 if __name__ == "__main__":
     if "--watch" in sys.argv:
-        url = server_url()
+        url = deployed_url() or tunnel_url()
         prg = build(url, "halo-watch.prg", "-r")
         print(f"Uses {url}\nCopy {prg} to GARMIN/APPS on the watch.")
     else:
-        simulate(build("http://localhost:8000", "halo.prg"))
+        url = LOCAL if "--local" in sys.argv else deployed_url() or LOCAL
+        print(f"Uses {url}")
+        simulate(build(url, "halo.prg"))
