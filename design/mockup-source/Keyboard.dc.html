@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Keyboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 416px; height: 416px; border-radius: 50%; overflow: hidden; background: #000; color: #f5f3ee; font-family: Inter, system-ui, sans-serif">
+<div style="position: absolute; left: 73px; top: 46px; width: 270px; height: 58px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-decoration: none; font-family: Newsreader, Georgia, serif; font-size: 35px; white-space: pre; overflow: hidden">{{shown}}<span style="width: 3px; height: 36px; margin-left: 4px; flex: none; background: #d97757"></span></div>
+<div style="position: absolute; left: 32px; top: 114px; width: 352px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<button type="button" onClick="{{k0}}" style="height: 64px; border: 0; padding: 0; border-radius: 24px; background: #22211f; color: #f5f3ee; font: 400 28px Inter, system-ui, sans-serif; cursor: pointer">abc</button>
+<button type="button" onClick="{{k1}}" style="height: 64px; border: 0; padding: 0; border-radius: 24px; background: #22211f; color: #f5f3ee; font: 400 28px Inter, system-ui, sans-serif; cursor: pointer">def</button>
+<button type="button" onClick="{{k2}}" style="height: 64px; border: 0; padding: 0; border-radius: 24px; background: #22211f; color: #f5f3ee; font: 400 28px Inter, system-ui, sans-serif; cursor: pointer">ghi</button>
+<button type="button" onClick="{{k3}}" style="height: 64px; border: 0; padding: 0; border-radius: 24px; background: #22211f; color: #f5f3ee; font: 400 28px Inter, system-ui, sans-serif; cursor: pointer">jkl</button>
+<button type="button" onClick="{{k4}}" style="height: 64px; border: 0; padding: 0; border-radius: 24px; background: #22211f; color: #f5f3ee; font: 400 28px Inter, system-ui, sans-serif; cursor: pointer">mno</button>
+<button type="button" onClick="{{k5}}" style="height: 64px; border: 0; padding: 0; border-radius: 24px; background: #22211f; color: #f5f3ee; font: 400 28px Inter, system-ui, sans-serif; cursor: pointer">pqrs</button>
+<button type="button" onClick="{{k6}}" style="height: 64px; border: 0; padding: 0; border-radius: 24px; background: #22211f; color: #f5f3ee; font: 400 28px Inter, system-ui, sans-serif; cursor: pointer">tuv</button>
+<button type="button" onClick="{{k7}}" style="height: 64px; border: 0; padding: 0; border-radius: 24px; background: #22211f; color: #f5f3ee; font: 400 28px Inter, system-ui, sans-serif; cursor: pointer">wxyz</button>
+<button type="button" onClick="{{k8}}" style="height: 64px; border: 0; padding: 0; border-radius: 24px; background: #22211f; color: #a39d93; font: 400 25px Inter, system-ui, sans-serif; cursor: pointer">space</button>
+</div>
+<div style="position: absolute; left: 140px; top: 334px; width: 136px; height: 56px; display: flex; justify-content: space-between"><button type="button" aria-label="Delete" onClick="{{del}}" style="width: 56px; height: 56px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#c4beb4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5h13v14H8l-6-7zM12 9.500l5 5M17 9.500l-5 5"></path></svg></button><a href="Thinking.dc.html" aria-label="Send" style="width: 56px; height: 56px; border-radius: 50%; background: #d97757; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1c0f09" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":416,"height":416}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { text: 'why is sky blu', key: '', n: 0, at: 0 }; }
+  tap(k) {
+    if (k === 'space') { this.setState(s => ({ text: s.text + ' ', key: '', n: 0 })); return; }
+    const now = Date.now();
+    this.setState(s => {
+      const again = s.key === k && now - s.at < 900;
+      const n = again ? (s.n + 1) % k.length : 0;
+      return { text: (again ? s.text.slice(0, -1) : s.text) + k[n], key: k, n, at: now };
+    });
+  }
+  renderVals() {
+    const t = this.state.text;
+    const v = { shown: t.length > 15 ? '…' + t.slice(-14) : t, del: () => this.setState(s => ({ text: s.text.slice(0, -1), key: '' })) };
+    ["abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz", "space"].forEach((k, i) => { v['k' + i] = () => this.tap(k); });
+    return v;
+  }
+}
+</script>
+</body>
+</html>

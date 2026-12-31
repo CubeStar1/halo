@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat client on the watch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 760px; height: 952px; overflow: hidden; background: #e9e5dd">
+<svg aria-hidden="true" width="760" height="952" viewBox="0 0 760 952" style="position: absolute; inset: 0">
+<defs>
+<linearGradient id="strap" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#1c1b1a"></stop><stop offset="0.14" stop-color="#34322f"></stop><stop offset="0.6" stop-color="#292725"></stop><stop offset="1" stop-color="#161514"></stop></linearGradient>
+<linearGradient id="case" x1="0.15" x2="0.85" y1="0" y2="1"><stop offset="0" stop-color="#5a5651"></stop><stop offset="0.4" stop-color="#2d2b29"></stop><stop offset="1" stop-color="#151413"></stop></linearGradient>
+<radialGradient id="shade" cx="0.5" cy="0.5" r="0.5"><stop offset="0.72" stop-color="#6d6354" stop-opacity="0.22"></stop><stop offset="1" stop-color="#6d6354" stop-opacity="0"></stop></radialGradient>
+</defs>
+<ellipse cx="396" cy="506" rx="352" ry="352" fill="url(#shade)"></ellipse>
+<path d="M248 -10H512L520 160C522 205 534 235 546 270H214C226 235 238 205 240 160Z" fill="url(#strap)"></path>
+<path d="M248 962H512L520 792C522 747 534 717 546 682H214C226 717 238 747 240 792Z" fill="url(#strap)"></path>
+<g fill="#0e0d0d"><rect x="369" y="818" width="22" height="38" rx="11"></rect><rect x="369" y="884" width="22" height="38" rx="11"></rect></g>
+<g fill="#252321" stroke="#4d4944" stroke-width="1.5">
+<rect x="86" y="447" width="24" height="58" rx="8"></rect>
+<rect x="86" y="447" width="24" height="58" rx="8" transform="rotate(30 380 476)"></rect>
+<rect x="86" y="447" width="24" height="58" rx="8" transform="rotate(-30 380 476)"></rect>
+<rect x="650" y="447" width="24" height="58" rx="8" transform="rotate(30 380 476)"></rect>
+<rect x="650" y="447" width="24" height="58" rx="8" transform="rotate(-30 380 476)"></rect>
+</g>
+<circle cx="380" cy="476" r="282" fill="url(#case)"></circle>
+<circle cx="380" cy="476" r="262" fill="#0b0b0a" stroke="#4d4944" stroke-width="1.5"></circle>
+<circle cx="380" cy="476" r="240" fill="#000"></circle>
+</svg>
+<div style="position: absolute; left: 172px; top: 268px; width: 416px; height: 416px"><dc-import name="Home" hint-size="416px,416px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":952}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

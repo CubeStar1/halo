@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env*
+*.der
+*.pem
+developer_key*
+bin/
+*.prg
+*.iq
+watch/source/Secrets.mc
