@@ -1,42 +1,43 @@
 # Halo server
 
-FastAPI server between the watch and the model. It runs on Cloudflare Workers, with chats in a D1 (SQLite) database. Needs `uv` and Node.js.
+FastAPI server between the watch and the model. It runs on Vercel, with chats in a Turso (SQLite) database. On a PC it uses a SQLite file instead, so no accounts are needed. Needs `uv`.
 
 ```
 cp .env.example .env      # then add your API key and a watch token
-uv run run.py             # Cloudflare's local runtime, on http://localhost:8000
+uv run run.py             # http://localhost:8000, chats in data/halo.db
 uv run pytest
 ```
 
-Locally, chats are kept in `.wrangler/state/`. Nothing is sent to Cloudflare.
-
 | File | What it does |
 |---|---|
-| `wrangler.jsonc` | Worker settings: name, database, default model |
-| `migrations/` | Database tables. `run.py` applies new ones to the local database |
-| `src/entry.py` | Where Cloudflare starts the Worker |
-| `src/patches.py` | Lets the OpenAI library load on Workers |
-| `src/halo/` | The app: routes, model calls, storage and text clean-up |
+| `app.py` | Where Vercel finds the app |
+| `halo/` | The app: routes, model calls, storage and text clean-up |
+| `halo/db.py` | The two databases: Turso and the SQLite file |
+| `schema.sql` | Database tables |
+| `vercel.json` | Vercel settings, including the region (`bom1` is Mumbai) |
+| `.vercelignore` | Keeps `.env` and local chats from being uploaded |
 
 ## Deploy
 
-You need a Cloudflare account. Run these in `server`:
+You need a Vercel account and Node.js. Run the commands in `server`.
 
-```
-npx wrangler login
-npx wrangler d1 create halo                     # put the id it prints in wrangler.jsonc as database_id
-npx wrangler d1 migrations apply halo --remote
-uv run pywrangler deploy                        # prints the server's address
-npx wrangler secret put OPENAI_API_KEY
-npx wrangler secret put WATCH_TOKEN
-```
+1. `npx vercel login`, then `npx vercel link` to create the project. If Vercel asks for a framework, choose FastAPI.
+2. In the Vercel dashboard, under **Storage**, create a Turso database in the same region as the server and connect it to the project. Untick "Create Database Branch For Deployment", so every deployment uses the same chats, and turn Sensitive off for step 4.
+3. In the project's **Settings > Environment Variables**, add `OPENAI_API_KEY` and `WATCH_TOKEN` for Production.
+4. Create the tables:
+   ```
+   npx vercel env pull turso.env --environment=production
+   uv run --env-file turso.env setup_db.py
+   ```
+   Then delete `turso.env`, because it holds the database token.
+5. `npx vercel deploy --prod`. It prints the server's address.
 
-After a code change, only `uv run pywrangler deploy` is needed. After adding a migration, apply it first. `npx wrangler tail` shows live logs.
+After a code change, only step 5 is needed. `npx vercel logs <address>` shows the logs.
 
-A new version of a library may push the Worker over Cloudflare's size limit, or need a part that `python_modules.exclude` in `wrangler.jsonc` leaves out.
+`setup_db.py` only creates missing tables. To change an existing table, run the SQL yourself in the Turso dashboard and update `schema.sql`.
 
 ## Changing provider
 
-Set `MODEL` in `.env` (`provider:model`) and that provider's key. Only OpenAI is installed, because all three providers together are 72 MB and a Worker can be at most 64 MB. For another, change the `pydantic-ai-slim[openai]` extra in `pyproject.toml` to `anthropic` or `google`, and the `pydantic_ai.models.openai` import in `src/entry.py` to match. Neither has been tried on Workers yet.
+Set `MODEL` (`provider:model`) and that provider's key, in `.env` on a PC and in Vercel's settings online. OpenAI, Anthropic and Google are installed. For others, add the matching `pydantic-ai-slim` extra with `uv add`.
 
 The API is in `../docs/api.md`.

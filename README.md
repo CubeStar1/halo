@@ -28,8 +28,8 @@ Halo is a general AI chat app that runs on a Garmin watch. You type on the watch
 - **Type like you mean it.** A full QWERTY keyboard, or bigger keys with three letters each. The model is told to expect typos.
 - **Read real answers.** Bold, lists, headings, `inline code` and code blocks, with smooth touch scrolling.
 - **Hold a conversation.** Reply, tap "Tell me more" or "Shorter", and scroll back through earlier questions.
-- **Use any provider.** OpenAI is ready to go, and the server is built so you can switch to another.
-- **Keep your data close.** Chats are in a small database in your own Cloudflare account, and your API key never goes on the watch. Questions do go to the model provider you pick.
+- **Use any provider.** OpenAI, Anthropic and Google are ready to go. Switching is one line in a settings file.
+- **Keep your data close.** Chats are in a small database in your own Turso account, and your API key never goes on the watch. Questions do go to the model provider you pick.
 - **Ask for almost nothing.** The only watch permission is internet access. Halo does not read health or activity data.
 
 <p align="center">
@@ -39,7 +39,7 @@ Halo is a general AI chat app that runs on a Garmin watch. You type on the watch
 ## How it works
 
 <p align="center">
-  <img src="docs/images/how-it-works.png" alt="A question goes from the watch to the phone, to the server on Cloudflare, and on to the model" width="100%">
+  <img src="docs/images/how-it-works.png" alt="A question goes from the watch to the phone, to the server on Vercel, and on to the model" width="100%">
 </p>
 
 The answer comes back the same way. If the model is slow, the server hands the watch a ticket and the watch checks back every two seconds, so a dropped connection does not mean asking twice.
@@ -53,8 +53,7 @@ This gets Halo running in Garmin's simulator, with no watch needed. The build sc
 - [Garmin's Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/), with the Forerunner 265 device files
 - Java, which the SDK's compiler uses
 - [uv](https://docs.astral.sh/uv/), which also installs the right Python
-- [Node.js](https://nodejs.org/), which runs the server locally
-- An API key from OpenAI
+- An API key from OpenAI, Anthropic or Google
 
 **1. Get the code**
 
@@ -92,14 +91,14 @@ uv run run.py
 
 ```powershell
 cd watch
-uv run run.py
+uv run run.py --local
 ```
 
 The simulator opens on Halo's glance. Press DOWN, then START, and ask something.
 
 ## Put it on your watch
 
-The watch needs a server with a public HTTPS address. Halo's runs on [Cloudflare Workers](https://workers.cloudflare.com/): follow "Deploy" in [server/README.md](server/README.md), and put the address it prints in `watch\server_url.txt`. Then build:
+The watch needs a server with a public HTTPS address. Halo's runs on [Vercel](https://vercel.com/), with chats in [Turso](https://turso.tech/): follow "Deploy" in [server/README.md](server/README.md), and put the address it prints in `watch\server_url.txt`. Then build:
 
 ```powershell
 cd watch
@@ -123,7 +122,7 @@ Set `MODEL` in `server\.env` and add that provider's key:
 | Anthropic | `anthropic:claude-haiku-5-5` | `ANTHROPIC_API_KEY` |
 | Google | `google:<model name>` | `GOOGLE_API_KEY` |
 
-Only OpenAI is installed. For another provider, first follow "Changing provider" in [server/README.md](server/README.md). The watch app does not change.
+Restart the server afterwards. The watch app does not change. [Pydantic AI](https://ai.pydantic.dev/) supports more providers; add the matching extra with `uv add`.
 
 ## Controls
 
@@ -150,7 +149,7 @@ Run the server's tests with `uv run pytest` in `server`. The API is described in
 ## Good to know
 
 - Halo is made for the Forerunner 265 (416 x 416). Other watches need layout work first.
-- The server goes over the 10 ms of processing per request that Cloudflare's free plan allows. It has worked so far, but the free plan may cut it off.
+- The first question after a break takes a few seconds longer, while the server starts.
 - The fonts cover Latin letters, so answers in other scripts are written in Latin letters.
 - Answers appear all at once rather than word by word.
 

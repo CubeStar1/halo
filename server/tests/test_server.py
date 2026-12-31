@@ -1,40 +1,57 @@
 import asyncio
+import json
 import sqlite3
 import time
 from contextlib import contextmanager
-from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
 from halo.config import Settings
+from halo.db import SCHEMA, Sqlite, Turso, TursoError
 from halo.llm import make_agent
 from halo.main import State, app, get_state
 from halo.store import STALE, Store
 from halo.text import clean, clean_markdown, paginate
 
 AUTH = {"Authorization": "Bearer secret"}
-MIGRATIONS = Path(__file__).parent.parent / "migrations"
 
 
-class Sqlite:
-    """Stands in for D1, which is SQLite too."""
+class FakeTurso(httpx.AsyncBaseTransport):
+    """Answers like Turso's HTTP API, from an in-memory SQLite database."""
 
     def __init__(self):
-        self.db = sqlite3.connect(":memory:", check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA foreign_keys = ON")  # as D1 does
-        for path in sorted(MIGRATIONS.glob("*.sql")):
-            self.db.executescript(path.read_text(encoding="utf-8"))
+        self.db = sqlite3.connect(":memory:", check_same_thread=False, isolation_level=None)
+        self.db.executescript(SCHEMA)
 
-    async def batch(self, statements):
-        with self.db:
-            return [[dict(r) for r in self.db.execute(sql, args).fetchall()] for sql, args in statements]
+    async def handle_async_request(self, request):
+        assert (str(request.url), request.headers["authorization"]) == ("https://x.turso.io/v2/pipeline", "Bearer t")
+        results, errors = [], []
 
-    def rows(self, sql):
-        return [tuple(r) for r in self.db.execute(sql)]
+        def met(c):
+            return not met(c["cond"]) if c["type"] == "not" else results[c["step"]] is not None
+
+        def value(v):
+            kinds = {int: "integer", float: "float", str: "text", type(None): "null"}
+            return {"type": kinds[type(v)], "value": str(v) if type(v) is int else v}
+
+        for step in json.loads(request.content)["requests"][0]["batch"]["steps"]:
+            result = error = None
+            if not step["condition"] or met(step["condition"]):
+                args = [int(a["value"]) if a["type"] == "integer" else a.get("value") for a in step["stmt"].get("args", [])]
+                try:
+                    done = self.db.execute(step["stmt"]["sql"], args)
+                    rows = [[value(v) for v in r] for r in done.fetchall()]
+                    result = {"cols": [{"name": c[0]} for c in done.description or []], "rows": rows}
+                except sqlite3.Error as e:
+                    error = {"message": str(e)}
+            results.append(result)
+            errors.append(error)
+        batch = {"type": "batch", "result": {"step_results": results, "step_errors": errors}}
+        return httpx.Response(200, json={"results": [{"type": "ok", "response": batch}, {"type": "ok"}]})
 
 
 class Fake:
@@ -57,9 +74,9 @@ def fake():
     return Fake()
 
 
-@pytest.fixture
-def db():
-    return Sqlite()
+@pytest.fixture(params=["sqlite", "turso"])
+def db(request):
+    return Sqlite(":memory:") if request.param == "sqlite" else Turso("libsql://x.turso.io", "t", FakeTurso())
 
 
 @pytest.fixture
@@ -71,11 +88,14 @@ def client(fake, db):
 @contextmanager
 def start(fake, db, **kw):
     settings = Settings(watch_token="secret", model="test", **{"reply_wait": 0.5, "model_timeout": 2, **kw})
-    agent = make_agent(FunctionModel(fake))
-    state = State(settings, Store(db), lambda: agent, keep_alive=lambda task: None)
+    state = State(settings, Store(db), make_agent(FunctionModel(fake)))
     app.dependency_overrides[get_state] = lambda: state
     with TestClient(app, headers=AUTH) as c:
         yield c
+
+
+def query(db, sql, *args):
+    return [tuple(r.values()) for r in asyncio.run(db.batch([(sql, args)]))[0]]
 
 
 def ask(client, id="r-1", **kw):
@@ -122,7 +142,7 @@ def test_follow_up_sends_history(client, fake, db):
     assert (r["chat"], r["title"], r["q"]) == (chat, "Blue sky", "Tell me more")
     sent = str(fake.calls[1])
     assert "why is sky blu" in sent and "Air scatters blue light." in sent
-    saved = db.rows("SELECT chat_id, pos, role, content, question FROM messages ORDER BY pos")
+    saved = query(db, "SELECT chat_id, pos, role, content, question FROM messages ORDER BY pos")
     assert [m[1:3] for m in saved] == [(1, "user"), (2, "assistant"), (3, "user"), (4, "assistant")]
     assert saved[:2] == [
         (chat, 1, "user", "why is sky blu", "Why is the sky blue?"),
@@ -185,10 +205,10 @@ def test_long_answer_is_paged_and_small(client, fake):
 
 
 def test_job_that_died_is_reported_and_can_be_retried(client, db):
-    db.db.execute("INSERT INTO jobs (id, state, started) VALUES ('r-1', 'running', ?)", (time.time(),))
+    query(db, "INSERT INTO jobs (id, state, started) VALUES ('r-1', 'running', ?)", time.time())
     assert client.get("/v1/jobs/r-1").status_code == 202
     assert ask(client).status_code == 202  # still running, so not started again
-    db.db.execute("UPDATE jobs SET started = started - ?", (STALE + 1,))
+    query(db, "UPDATE jobs SET started = started - ?", STALE + 1)
     r = client.get("/v1/jobs/r-1")
     assert (r.status_code, r.json()["error"]) == (504, "upstream")
     assert ask(client).status_code == 200
@@ -209,6 +229,15 @@ def test_newest_ten_chats_come_first(client, fake):
         ask(client, f"r-{n}")
     titles = [c["title"] for c in client.get("/v1/chats").json()["chats"]]
     assert titles == [f"Chat {n}" for n in range(11, 1, -1)]
+
+
+def test_failed_batch_changes_nothing(db):
+    add = ("INSERT INTO chats (id, title, updated) VALUES (?, ?, ?)", ("a", "A", 1.5))
+    with pytest.raises((sqlite3.Error, TursoError)):
+        asyncio.run(db.batch([add, add]))
+    assert query(db, "SELECT * FROM chats") == []
+    asyncio.run(db.batch([add]))
+    assert query(db, "SELECT * FROM chats") == [("a", "A", 1.5)]
 
 
 @pytest.mark.parametrize("raw, want", [

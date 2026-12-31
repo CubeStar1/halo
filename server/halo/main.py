@@ -3,9 +3,9 @@
 import asyncio
 import hmac
 import logging
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated, Any, Literal
+from functools import lru_cache
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
@@ -13,10 +13,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 from pydantic_ai import Agent
 from starlette.exceptions import HTTPException
+from vercel.functions import wait_until
 
 from . import llm
 from .config import Settings, get_settings
-from .store import D1, Store, Turn
+from .db import open_database
+from .store import Store, Turn
 from .text import clean_markdown, one_line, paginate
 
 log = logging.getLogger("halo")
@@ -58,30 +60,13 @@ def page_of(t: Turn | None, page: int = 1) -> dict:
 class State:
     settings: Settings
     store: Store
-    agent: Callable[[], Agent[None, llm.Reply]]
-    keep_alive: Callable[[Any], Any]  # lets a task outlast the request that started it
+    agent: Agent[None, llm.Reply]
 
 
-_settings: Settings | None = None
-_agent: Agent[None, llm.Reply] | None = None
-
-
-def get_agent() -> Agent[None, llm.Reply]:
-    """Made for the first question, because it is slow and most requests do not need it."""
-    global _agent
-    if not _agent:
-        _agent = llm.make_agent(_settings.model)
-    return _agent
-
-
-async def get_state(request: Request) -> State:
-    global _settings
-    from workers import wait_until  # only exists on Cloudflare
-
-    env = request.scope["env"]
-    if not _settings:
-        _settings = get_settings(env)
-    return State(_settings, Store(D1(env.DB)), get_agent, wait_until)
+@lru_cache
+def get_state() -> State:
+    settings = get_settings()
+    return State(settings, Store(open_database(settings)), llm.make_agent(settings.model))
 
 
 StateDep = Annotated[State, Depends(get_state)]
@@ -126,7 +111,7 @@ async def answer(state: State, body: AskBody, turns: int) -> None:
     past = await state.store.history(body.chat, upto, llm.HISTORY) if body.chat else []
     try:
         async with asyncio.timeout(state.settings.model_timeout):
-            reply = await llm.ask(state.agent(), prompt, past)
+            reply = await llm.ask(state.agent, prompt, past)
     except TimeoutError:
         raise ApiError(504, "upstream", "That took too long. Try again.")
     text = clean_markdown(reply.body)
@@ -172,7 +157,7 @@ async def ask(body: AskBody, state: StateDep) -> JSONResponse:
     # A resend does not ask again, unless the first attempt failed.
     if await state.store.claim(body.id):
         task = asyncio.create_task(run(state, body, turns))
-        state.keep_alive(task)
+        wait_until(task)  # Vercel freezes the server after the reply otherwise. Does nothing on a PC.
         # asyncio.wait leaves the task running if time runs out.
         await asyncio.wait([task], timeout=state.settings.reply_wait)
     return await result(state, body.id)

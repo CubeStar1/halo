@@ -1,12 +1,12 @@
 # Run Halo on the watch
 
-The watch talks to your phone, and the phone talks to the server on Cloudflare:
+The watch talks to your phone, and the phone talks to the server on Vercel:
 
-Watch -> Garmin Connect on the phone -> server on Cloudflare -> OpenAI
+Watch -> Garmin Connect on the phone -> server on Vercel -> OpenAI
 
 Your PC is only needed to build the app and copy it over.
 
-Confirmed working on a Forerunner 265 on 2026-12-31, with the server on a PC behind ngrok.
+Confirmed working on a Forerunner 265 on 2026-12-31.
 
 ## First time
 
@@ -18,7 +18,7 @@ You need:
 
 ### 1. Set the server address
 
-Create `watch/server_url.txt` holding only the address that `deploy` printed, such as `https://halo.your-name.workers.dev`. Git ignores this file.
+Create `watch/server_url.txt` holding only the address that `deploy` printed, such as `https://your-project.vercel.app`. Git ignores this file.
 
 ### 2. Build the watch app
 
@@ -54,9 +54,8 @@ You only need to build and copy again when the watch app, the server address or 
 |---|---|
 | No phone nearby | Bluetooth is off, the phone is too far away, or Garmin Connect is closed |
 | Can't connect, with a number | The address in `server_url.txt` is wrong or has changed, or the phone has no internet. Fix it, then repeat steps 2 and 3 |
-| Hit a snag: Watch token not accepted | `WATCH_TOKEN` differs between the Cloudflare secret and `watch/source/Secrets.mc`. Fix it, then repeat steps 2 and 3 |
-| Hit a snag: Couldn't get an answer | The server could not get a reply from OpenAI. To see why, run `npx wrangler tail` in `server` and ask again |
-| Errors that come and go | The server may be over the free plan's processing limit. `npx wrangler tail` shows `exceededCpu` |
+| Hit a snag: Watch token not accepted | `WATCH_TOKEN` differs between Vercel's environment variables and `watch/source/Secrets.mc`. Fix it, then repeat steps 2 and 3 |
+| Hit a snag: Couldn't get an answer | The server could not get a reply from OpenAI. To see why, look at the project's logs in the Vercel dashboard |
 | The watch is missing from File Explorer | Set USB Mode to MTP in the watch's system settings, restart the watch and plug it in again. Try another port or cable if it still does not appear |
 | Halo is not in the app list | The file is not in `GARMIN/Apps`, or the watch is still installing it |
 

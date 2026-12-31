@@ -15,7 +15,5 @@ watch/source/ServerUrl.mc
 __pycache__/
 .pytest_cache/
 server/data/
-server/python_modules/
-server/.venv-workers/
-server/pylock.toml
+.vercel/
 watch/server_url.txt

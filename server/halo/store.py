@@ -1,30 +1,15 @@
-"""Chats and requests in D1. The tables are in migrations/."""
+"""Chats and requests in the database. The tables are in schema.sql."""
 
 import secrets
 import time
-from typing import Any, Literal, Protocol
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from .db import Database, Row
+
 STALE = 45  # seconds after which a running job must have died
 KEEP_JOBS = 86400
-
-Row = dict[str, Any]
-
-
-class Database(Protocol):
-    async def batch(self, statements: list[tuple[str, tuple]]) -> list[list[Row]]:
-        """Run the statements in one transaction and return each one's rows."""
-
-
-class D1:
-    def __init__(self, binding: Any):
-        self._db = binding
-
-    async def batch(self, statements: list[tuple[str, tuple]]) -> list[list[Row]]:
-        results = await self._db.batch([self._db.prepare(sql).bind(*args) for sql, args in statements])
-        return [r["results"] for r in results]
-
 
 class Message(BaseModel):
     role: Literal["user", "assistant"]

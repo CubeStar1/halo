@@ -1,6 +1,6 @@
 # API
 
-Implemented in `server/src/halo/main.py`.
+Implemented in `server/halo/main.py`.
 
 All requests: `Authorization: Bearer <watch token>`, JSON, over HTTPS (plain HTTP on localhost). The top level of every response is a JSON object. Keep responses small: aim for under 2 KB, then tune on the real watch.
 

@@ -1,12 +1,12 @@
-CREATE TABLE chats (
+CREATE TABLE IF NOT EXISTS chats (
   id      TEXT PRIMARY KEY,
   title   TEXT NOT NULL,
   updated REAL NOT NULL
 );
-CREATE INDEX chats_updated ON chats (updated);
+CREATE INDEX IF NOT EXISTS chats_updated ON chats (updated);
 
 -- pos counts from 1: questions are odd, answers even, so turn n is pos 2n-1 and 2n.
-CREATE TABLE messages (
+CREATE TABLE IF NOT EXISTS messages (
   chat_id  TEXT NOT NULL REFERENCES chats (id),
   pos      INTEGER NOT NULL,
   role     TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
@@ -16,7 +16,7 @@ CREATE TABLE messages (
 );
 
 -- One row per request from the watch. The id is the watch's own request id.
-CREATE TABLE jobs (
+CREATE TABLE IF NOT EXISTS jobs (
   id      TEXT PRIMARY KEY,
   state   TEXT NOT NULL CHECK (state IN ('running', 'done', 'failed')),
   started REAL NOT NULL,
@@ -26,4 +26,4 @@ CREATE TABLE jobs (
   code    TEXT,
   message TEXT
 );
-CREATE INDEX jobs_started ON jobs (started);
+CREATE INDEX IF NOT EXISTS jobs_started ON jobs (started);

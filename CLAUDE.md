@@ -13,13 +13,13 @@ A general chat app on the owner's Forerunner 265 that talks to an AI model throu
 
 - The app is called Halo. The watch is a Forerunner 265 (416x416). Development is on Windows.
 - Server: Python, FastAPI and Pydantic AI, so the model provider can be swapped. Start with OpenAI `gpt-6-luna`.
-- The server is moving to Cloudflare Workers with a D1 database (decided 2026-12-31, on the branch `cloudflare-d1`). `main` still has the version that stores chats as JSON files. Messages keep `user` and `assistant` roles.
-- Deployed on 2026-12-31 on the free plan. The address is in `watch/server_url.txt` (git-ignored).
+- The server runs on Vercel (Python, Mumbai) with a Turso database, since 2027-01-01. It ran on Cloudflare Workers with D1 for a day, but Python went over the free plan's 10 ms of CPU per request. On a PC it uses a SQLite file. Messages keep `user` and `assistant` roles.
+- The address is in `watch/server_url.txt` (git-ignored). Deploy with `npx vercel deploy --prod` in `server/`; pushing to GitHub does not deploy.
 - No Translate for now.
 - Always use `uv` for Python setup and running.
 
 ## Architecture
-Watch app (Monkey C) -> Bluetooth -> Garmin Connect on the phone -> HTTPS -> FastAPI server (Cloudflare Worker) -> model provider
+Watch app (Monkey C) -> Bluetooth -> Garmin Connect on the phone -> HTTPS -> FastAPI server (Vercel) -> model provider
 
 - Watch: draws screens, handles input, sends short requests, stores only the current chat ID and last answer.
 - Server: holds the provider API key and system prompt, stores history, fixes up terse or misspelled input, splits replies into pages.
@@ -37,7 +37,7 @@ Claude Code writes the code and can run command-line builds if the SDK is instal
 
 ## Suggested layout
 ```
-server/   FastAPI Worker, D1 migrations, tests, .env (git-ignored)
+server/   FastAPI app, schema.sql, tests, .env (git-ignored), data/ (git-ignored)
 watch/    manifest.xml, monkey.jungle, source/, resources/
 ```
 
@@ -54,17 +54,17 @@ Items marked (verify) come from general knowledge and were not checked against c
 - Replies do not stream to the watch.
 - No HTML or CSS. Text and shapes are drawn at pixel positions. Wrap text yourself, or use the SDK's text-fitting helpers.
 - Custom fonts are bitmap fonts, one per size, holding only the glyphs you include. The supplied fonts cover basic Latin only (up to U+00FF). `watch/tools/make_fonts.py` makes the bitmap fonts. The server asks for romanised replies and drops characters outside Latin.
-- The server reduces answers to simple markdown and drops emoji and unsupported characters (`server/src/halo/text.py`). `watch/source/Markdown.mc` draws it. Change the two together.
+- The server reduces answers to simple markdown and drops emoji and unsupported characters (`server/halo/text.py`). `watch/source/Markdown.mc` draws it. Change the two together.
 - The screen has 16-bit colour, so dark greys can pick up a tint. See `SURFACE` in `watch/source/Ui.mc`.
 - Touch comes first (owner's decision): only watches with touchscreens will be supported. Keep the buttons working simply: START selects, UP/DOWN scroll, BACK goes back.
 - AMOLED: keep backgrounds pure black and avoid keeping the screen lit.
 
-- Cloudflare Workers: the bundle can be at most 64 MB, so only one model provider is installed at a time. Libraries must load in `server/src/entry.py`, not during a request, and cannot use randomness while loading (see `patches.py`). Work can continue for 30 seconds after the reply. The snapshot of memory after startup seems to count towards the size limit too, so `wrangler.jsonc` leaves out unused library parts.
-- CPU per request, measured online: 800 to 1500 ms when a new copy starts, 9 to 25 ms after that. The free plan allows 10 ms. It has worked, but Cloudflare may cut it off (error 1102). Then: the paid plan, or a TypeScript rewrite.
-- A pending answer must be read from D1, not memory: the next request may reach another copy of the Worker.
+- Vercel freezes the server once it has replied, unless the remaining work is passed to `wait_until` (tested: 28 seconds of work finished with it, and stopped without it).
+- The first request after a break takes about 4 seconds, later ones about 0.15 to 0.4.
+- A pending answer must be read from the database, not memory: the next request may reach another copy of the server.
 
 ## Security
-- Provider API keys live only in `server/.env` and, once deployed, in Cloudflare secrets. Never put it in the watch app or in git.
+- Provider API keys live only in `server/.env` and, once deployed, in Vercel's environment variables. Never put it in the watch app or in git.
 - The watch sends a separate bearer token, entered through Connect IQ app settings or a git-ignored file. A token inside a build can be extracted, so it must be easy to replace.
 - No daily request limit on the server (owner's decision). Set a spending limit in the provider's console instead.
 - Never commit the Garmin developer key. Tell the owner to back it up.
