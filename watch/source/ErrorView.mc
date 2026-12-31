@@ -29,7 +29,7 @@ class ErrorView extends WatchUi.View {
         if (_noPhone) {
             Ui.icon(dc, 208, 86, Rez.Drawables.NoPhone);
         } else {
-            Ui.ring(dc, 208, 86, 42, 0);
+            Ui.icon(dc, 208, 83, Rez.Drawables.Logo);
         }
         Ui.text(dc, 208, 147, Rez.Fonts.Serif44, Ui.TEXT, _title, Ui.CENTER);
         var lines = Ui.wrap(dc, _message, Rez.Fonts.Regular25, 300);

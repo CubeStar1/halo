@@ -20,7 +20,7 @@ class HomeView extends WatchUi.View {
     function onUpdate(dc as Dc) as Void {
         Ui.clear(dc);
         Ui.startMarker(dc);
-        Ui.ring(dc, 208, 83, 42, 0);
+        Ui.icon(dc, 208, 80, Rez.Drawables.Logo);
         Ui.text(dc, 208, 145, Rez.Fonts.Serif48, Ui.TEXT, greeting(), Ui.CENTER);
 
         Ui.pill(dc, 34, 196, 348, 84, 42, Ui.SURFACE);

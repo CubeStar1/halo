@@ -42,7 +42,7 @@ watch/    manifest.xml, monkey.jungle, source/, resources/
 ```
 
 ## Constraints and traps
-Steps for the real watch are in `docs/run-on-watch.md`. Run `uv run run.py` in `watch/` for the simulator, which uses `http://localhost:8000`.
+Steps for the real watch are in `docs/run-on-watch.md`. Run `uv run run.py` in `watch/` for the simulator. It uses the address in `watch/server_url.txt`; add `--local` for the server on this PC (`http://localhost:8000`).
 `uv run run.py --watch` builds `watch/bin/halo-watch.prg` with the address in `watch/server_url.txt`, or the current ngrok tunnel if that file is missing. A new address means rebuilding and copying again.
 
 Items marked (verify) come from general knowledge and were not checked against current docs. Check them in the installed SDK's docs and its Forerunner 265 device files.
@@ -71,7 +71,7 @@ Items marked (verify) come from general knowledge and were not checked against c
 
 ## Design rules
 - Read `docs/design.md` for exact positions, colours and type.
-- Use the ring symbol in the design. Do not use Claude's or Anthropic's logo, and do not present this as an official app.
+- Use the logo made by `watch/tools/make_art.py` (two glowing arcs), not the ring in the original mockups. Do not use Claude's or Anthropic's logo, and do not present this as an official app.
 
 ## Links
 - Garmin docs: https://developer.garmin.com/connect-iq/connect-iq-basics/getting-started/

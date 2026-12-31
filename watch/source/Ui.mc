@@ -73,14 +73,6 @@ module Ui {
         dc.setPenWidth(1);
     }
 
-    //! The ring symbol, turned clockwise by the given number of degrees.
-    function ring(dc as Dc, cx as Number, cy as Number, size as Number, turn as Number) as Void {
-        var unit = size / 44.0;
-        dc.setColor(ACCENT, Graphics.COLOR_TRANSPARENT);
-        arc(dc, cx, cy, 17 * unit, 5 * unit, (400 - turn) % 360, (360 - turn) % 360);
-        dc.fillCircle(cx, cy, 5 * unit);
-    }
-
     //! Short arc beside the START button.
     function startMarker(dc as Dc) as Void {
         dc.setColor(MARKER, Graphics.COLOR_TRANSPARENT);

@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "watch/resources/fonts"
 
-# Keep in step with _displayable() in server/halo/text.py.
+# Keep in step with _displayable() in server/src/halo/text.py.
 CHARS = "".join(chr(c) for c in range(32, 127)) + "".join(chr(c) for c in range(0xA1, 0x100) if c != 0xAD) + "\u20ac\u2026"
 LETTERS = string.ascii_letters + " '"
 
@@ -25,6 +25,7 @@ FONTS = [
     ("mono25", "JetBrainsMono-Regular", 25, CHARS),
     ("mono22", "JetBrainsMono-Regular", 22, CHARS),
     ("medium44", "Inter-Medium", 44, string.ascii_lowercase),
+    ("medium38", "Inter-Medium", 38, LETTERS),
     ("medium30", "Inter-Medium", 30, CHARS),
     ("regular28", "Inter-Regular", 28, CHARS),
     ("regular25", "Inter-Regular", 25, CHARS),
