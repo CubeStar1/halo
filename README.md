@@ -17,7 +17,7 @@
   <a href="#controls">Controls</a>
 </p>
 
-Halo is a general AI chat app that runs on a Garmin watch. You type on the watch, a small server on your PC asks the model you choose, and the answer comes back formatted for a round screen.
+Halo is a general AI chat app that runs on a Garmin watch. You type on the watch, a small server asks the model you choose, and the answer comes back formatted for a round screen.
 
 <p align="center">
   <img src="docs/images/demo.gif" alt="Typing a question on the watch, reading the answer, then asking for more and scrolling" width="360">
@@ -29,7 +29,7 @@ Halo is a general AI chat app that runs on a Garmin watch. You type on the watch
 - **Read real answers.** Bold, lists, headings, `inline code` and code blocks, with smooth touch scrolling.
 - **Hold a conversation.** Reply, tap "Tell me more" or "Shorter", and scroll back through earlier questions.
 - **Use any provider.** OpenAI is ready to go, and the server is built so you can switch to another.
-- **Keep your data close.** Chats are in a small database on your PC, and your API key never goes on the watch. Questions do go to the model provider you pick.
+- **Keep your data close.** Chats are in a small database in your own Cloudflare account, and your API key never goes on the watch. Questions do go to the model provider you pick.
 - **Ask for almost nothing.** The only watch permission is internet access. Halo does not read health or activity data.
 
 <p align="center">
@@ -39,7 +39,7 @@ Halo is a general AI chat app that runs on a Garmin watch. You type on the watch
 ## How it works
 
 <p align="center">
-  <img src="docs/images/how-it-works.png" alt="A question goes from the watch to the phone, through a tunnel to the server on your PC, and on to the model" width="100%">
+  <img src="docs/images/how-it-works.png" alt="A question goes from the watch to the phone, to the server on Cloudflare, and on to the model" width="100%">
 </p>
 
 The answer comes back the same way. If the model is slow, the server hands the watch a ticket and the watch checks back every two seconds, so a dropped connection does not mean asking twice.
@@ -99,15 +99,11 @@ The simulator opens on Halo's glance. Press DOWN, then START, and ask something.
 
 ## Put it on your watch
 
-The watch cannot reach your PC directly, so [ngrok](https://ngrok.com/) gives the server a public HTTPS address. With the server running:
-
-```powershell
-ngrok http 8000            # leave this running
-```
+The watch needs a server with a public HTTPS address. Halo's runs on [Cloudflare Workers](https://workers.cloudflare.com/): follow "Deploy" in [server/README.md](server/README.md), and put the address it prints in `watch\server_url.txt`. Then build:
 
 ```powershell
 cd watch
-uv run run.py --watch      # in another window
+uv run run.py --watch
 ```
 
 Connect the watch by USB and copy `watch\bin\halo-watch.prg` into its `GARMIN\Apps` folder.
@@ -115,7 +111,7 @@ Connect the watch by USB and copy `watch\bin\halo-watch.prg` into its `GARMIN\Ap
 **[Full guide, with troubleshooting →](docs/run-on-watch.md)**
 
 > [!IMPORTANT]
-> While ngrok runs, your server is on the public internet, protected only by the watch token. Stop ngrok when you are done, set a spending limit with your model provider, and do not share your `.prg` file, because the token is inside it.
+> The server is on the public internet, protected only by the watch token. Set a spending limit with your model provider, and do not share your `.prg` file, because the token is inside it.
 
 ## Switch models
 
@@ -154,7 +150,7 @@ Run the server's tests with `uv run pytest` in `server`. The API is described in
 ## Good to know
 
 - Halo is made for the Forerunner 265 (416 x 416). Other watches need layout work first.
-- Your PC has to be on, with the server and ngrok running.
+- The server goes over the 10 ms of processing per request that Cloudflare's free plan allows. It has worked so far, but the free plan may cut it off.
 - The fonts cover Latin letters, so answers in other scripts are written in Latin letters.
 - Answers appear all at once rather than word by word.
 

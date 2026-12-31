@@ -18,3 +18,4 @@ server/data/
 server/python_modules/
 server/.venv-workers/
 server/pylock.toml
+watch/server_url.txt

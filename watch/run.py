@@ -1,7 +1,8 @@
 """Build Halo.
 
 uv run run.py          build and open in the simulator, using the server on localhost
-uv run run.py --watch  build for the real watch, using the running ngrok tunnel
+uv run run.py --watch  build for the real watch, using the address in server_url.txt,
+                       or the running ngrok tunnel if there is no such file
 """
 
 import json
@@ -14,7 +15,18 @@ from urllib.request import urlopen
 
 DEVICE = "fr265"
 WATCH = Path(__file__).resolve().parent
+URL_FILE = WATCH / "server_url.txt"
 SDK = Path((Path(os.environ["APPDATA"]) / "Garmin/ConnectIQ/current-sdk.cfg").read_text().strip()) / "bin"
+
+
+def server_url() -> str:
+    """The deployed server if there is one, otherwise the ngrok tunnel."""
+    if not URL_FILE.exists():
+        return tunnel_url()
+    url = URL_FILE.read_text(encoding="utf-8-sig").strip().rstrip("/")
+    if not url.startswith("https://"):
+        sys.exit(f"{URL_FILE.name} must hold one address that starts with https://")
+    return url
 
 
 def tunnel_url() -> str:
@@ -23,7 +35,7 @@ def tunnel_url() -> str:
         with urlopen("http://127.0.0.1:4040/api/tunnels", timeout=5) as r:
             tunnels = json.load(r)["tunnels"]
     except OSError:
-        sys.exit("ngrok is not running. Start it in another window: ngrok http 8000")
+        sys.exit("No server address. Put it in server_url.txt, or start a tunnel: ngrok http 8000")
     for t in tunnels:
         if t["public_url"].startswith("https://") and t["config"]["addr"].endswith(":8000"):
             return t["public_url"]
@@ -61,7 +73,7 @@ def simulate(prg: Path) -> None:
 
 if __name__ == "__main__":
     if "--watch" in sys.argv:
-        url = tunnel_url()
+        url = server_url()
         prg = build(url, "halo-watch.prg", "-r")
         print(f"Uses {url}\nCopy {prg} to GARMIN/APPS on the watch.")
     else:

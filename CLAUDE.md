@@ -14,7 +14,7 @@ A general chat app on the owner's Forerunner 265 that talks to an AI model throu
 - The app is called Halo. The watch is a Forerunner 265 (416x416). Development is on Windows.
 - Server: Python, FastAPI and Pydantic AI, so the model provider can be swapped. Start with OpenAI `gpt-6-luna`.
 - The server is moving to Cloudflare Workers with a D1 database (decided 2026-12-31, on the branch `cloudflare-d1`). `main` still has the version that stores chats as JSON files. Messages keep `user` and `assistant` roles.
-- It runs locally so far. Not deployed yet.
+- Deployed on 2026-12-31 on the free plan. The address is in `watch/server_url.txt` (git-ignored).
 - No Translate for now.
 - Always use `uv` for Python setup and running.
 
@@ -43,7 +43,7 @@ watch/    manifest.xml, monkey.jungle, source/, resources/
 
 ## Constraints and traps
 Steps for the real watch are in `docs/run-on-watch.md`. Run `uv run run.py` in `watch/` for the simulator, which uses `http://localhost:8000`.
-The real watch needs a public HTTPS address: run `ngrok http 8000`, then `uv run run.py --watch` builds `watch/bin/halo-watch.prg` with the current tunnel address. A new address means rebuilding and copying again.
+`uv run run.py --watch` builds `watch/bin/halo-watch.prg` with the address in `watch/server_url.txt`, or the current ngrok tunnel if that file is missing. A new address means rebuilding and copying again.
 
 Items marked (verify) come from general knowledge and were not checked against current docs. Check them in the installed SDK's docs and its Forerunner 265 device files.
 
@@ -59,7 +59,8 @@ Items marked (verify) come from general knowledge and were not checked against c
 - Touch comes first (owner's decision): only watches with touchscreens will be supported. Keep the buttons working simply: START selects, UP/DOWN scroll, BACK goes back.
 - AMOLED: keep backgrounds pure black and avoid keeping the screen lit.
 
-- Cloudflare Workers: the bundle can be at most 64 MB, so only one model provider is installed at a time. Libraries must load in `server/src/entry.py`, not during a request, and cannot use randomness while loading (see `patches.py`). Work can continue for 30 seconds after the reply. The free plan allows 10 ms of CPU per request; not yet measured for Halo.
+- Cloudflare Workers: the bundle can be at most 64 MB, so only one model provider is installed at a time. Libraries must load in `server/src/entry.py`, not during a request, and cannot use randomness while loading (see `patches.py`). Work can continue for 30 seconds after the reply. The snapshot of memory after startup seems to count towards the size limit too, so `wrangler.jsonc` leaves out unused library parts.
+- CPU per request, measured online: 800 to 1500 ms when a new copy starts, 9 to 25 ms after that. The free plan allows 10 ms. It has worked, but Cloudflare may cut it off (error 1102). Then: the paid plan, or a TypeScript rewrite.
 - A pending answer must be read from D1, not memory: the next request may reach another copy of the Worker.
 
 ## Security
