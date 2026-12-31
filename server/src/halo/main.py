@@ -58,28 +58,36 @@ def page_of(t: Turn | None, page: int = 1) -> dict:
 class State:
     settings: Settings
     store: Store
-    agent: Agent[None, llm.Reply]
+    agent: Callable[[], Agent[None, llm.Reply]]
     keep_alive: Callable[[Any], Any]  # lets a task outlast the request that started it
 
 
-_shared: tuple[Settings, Agent[None, llm.Reply]] | None = None
+_settings: Settings | None = None
+_agent: Agent[None, llm.Reply] | None = None
 
 
-def get_state(request: Request) -> State:
-    global _shared
+def get_agent() -> Agent[None, llm.Reply]:
+    """Made for the first question, because it is slow and most requests do not need it."""
+    global _agent
+    if not _agent:
+        _agent = llm.make_agent(_settings.model)
+    return _agent
+
+
+async def get_state(request: Request) -> State:
+    global _settings
     from workers import wait_until  # only exists on Cloudflare
 
     env = request.scope["env"]
-    if not _shared:
-        settings = get_settings(env)
-        _shared = settings, llm.make_agent(settings.model)
-    return State(_shared[0], Store(D1(env.DB)), _shared[1], wait_until)
+    if not _settings:
+        _settings = get_settings(env)
+    return State(_settings, Store(D1(env.DB)), get_agent, wait_until)
 
 
 StateDep = Annotated[State, Depends(get_state)]
 
 
-def check_token(state: StateDep, authorization: Annotated[str, Header()] = "") -> None:
+async def check_token(state: StateDep, authorization: Annotated[str, Header()] = "") -> None:
     expected = f"Bearer {state.settings.watch_token.get_secret_value()}"
     if not hmac.compare_digest(authorization.encode(), expected.encode()):
         raise ApiError(401, "auth", "Watch token not accepted")
@@ -118,7 +126,7 @@ async def answer(state: State, body: AskBody, turns: int) -> None:
     past = await state.store.history(body.chat, upto, llm.HISTORY) if body.chat else []
     try:
         async with asyncio.timeout(state.settings.model_timeout):
-            reply = await llm.ask(state.agent, prompt, past)
+            reply = await llm.ask(state.agent(), prompt, past)
     except TimeoutError:
         raise ApiError(504, "upstream", "That took too long. Try again.")
     text = clean_markdown(reply.body)

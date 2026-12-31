@@ -71,7 +71,8 @@ def client(fake, db):
 @contextmanager
 def start(fake, db, **kw):
     settings = Settings(watch_token="secret", model="test", **{"reply_wait": 0.5, "model_timeout": 2, **kw})
-    state = State(settings, Store(db), make_agent(FunctionModel(fake)), keep_alive=lambda task: None)
+    agent = make_agent(FunctionModel(fake))
+    state = State(settings, Store(db), lambda: agent, keep_alive=lambda task: None)
     app.dependency_overrides[get_state] = lambda: state
     with TestClient(app, headers=AUTH) as c:
         yield c
