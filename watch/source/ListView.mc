@@ -1,10 +1,18 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.WatchUi;
 
-//! Items move through three fixed slots. Once scrolled, the previous item takes the title's place.
+//! Items slide through a fixed highlight and stop with one inside it. The title sits above the first item.
 class ListView extends WatchUi.View {
-    var selected as Number = 0;
+    //! Finger travel for one item.
+    private const PITCH = 80;
+    //! Where rows sit, from two above the highlight to three below. The outermost are faded out.
+    private const SLOTS = [30, 107, 196, 279, 344, 392] as Array<Number>;
+    private const COLORS = [0x000000, Ui.SECONDARY, Ui.TEXT, Ui.SECONDARY, Ui.FAINT, 0x000000] as Array<Number>;
+
+    var scroller as Scroller = new Scroller(PITCH);
+
     private var _title as String;
     private var _items as Array<String>;
     private var _note as String?;
@@ -13,11 +21,22 @@ class ListView extends WatchUi.View {
         View.initialize();
         _title = title;
         _items = items;
+        setLimit();
+    }
+
+    function onHide() as Void {
+        scroller.stop();
+        scroller.position = (selected() * PITCH).toFloat();
+    }
+
+    private function setLimit() as Void {
+        scroller.limit = _items.size() > 1 ? ((_items.size() - 1) * PITCH).toFloat() : 0.0;
     }
 
     function setItems(items as Array<String>) as Void {
         _items = items;
         _note = null;
+        setLimit();
         WatchUi.requestUpdate();
     }
 
@@ -31,88 +50,104 @@ class ListView extends WatchUi.View {
         return _items.size();
     }
 
+    //! The item in the highlight.
+    function selected() as Number {
+        var i = Math.round(scroller.position / PITCH).toNumber();
+        return i < 0 ? 0 : (i >= _items.size() ? _items.size() - 1 : i);
+    }
+
     function move(step as Number) as Void {
-        var to = selected + step;
-        if (to >= 0 && to < _items.size()) {
-            selected = to;
-            WatchUi.requestUpdate();
-        }
+        scroller.glideTo(((selected() + step) * PITCH).toFloat());
     }
 
     function onUpdate(dc as Dc) as Void {
         Ui.clear(dc);
-        if (selected == 0) {
-            Ui.text(dc, 208, 107, Rez.Fonts.Serif35, Ui.TEXT, _title, Ui.CENTER);
-        } else {
-            row(dc, 107, Rez.Fonts.Regular28, Ui.SECONDARY, selected - 1, 260);
-        }
         if (_note != null) {
             Ui.text(dc, 208, 208, Rez.Fonts.Regular28, Ui.MUTED, _note as String, Ui.CENTER);
         }
-        if (_items.size() == 0) {
-            return;
+        if (_items.size() > 0) {
+            Ui.startMarker(dc);
+            Ui.pill(dc, 36, 154, 344, 84, 42, Ui.SURFACE);
         }
-        Ui.startMarker(dc);
-        Ui.pill(dc, 36, 154, 344, 84, 42, Ui.SURFACE);
-        row(dc, 196, Rez.Fonts.Medium30, Ui.TEXT, selected, 296);
-        row(dc, 279, Rez.Fonts.Regular28, Ui.SECONDARY, selected + 1, 320);
-        row(dc, 344, Rez.Fonts.Regular25, Ui.FAINT, selected + 2, 240);
+        var first = scroller.position / PITCH;
+        row(dc, -1 - first, _title, true);
+        for (var i = 0; i < _items.size(); i++) {
+            row(dc, i - first, _items[i], false);
+        }
         if (_items.size() > 3) {
-            Ui.scrollBar(dc, selected, 3, _items.size() + 2);
+            Ui.scrollBar(dc, selected(), 3, _items.size() + 2);
         }
     }
 
-    private function row(dc as Dc, y as Number, font as ResourceId, color as Number, i as Number,
-            width as Number) as Void {
-        if (i < _items.size()) {
-            Ui.text(dc, 208, y, font, color, Ui.fit(dc, _items[i], font, width), Ui.CENTER);
+    //! Draw a row at a distance from the highlight, counted in rows.
+    private function row(dc as Dc, distance as Float, label as String, title as Boolean) as Void {
+        var at = distance + 2;
+        if (at <= 0 || at >= SLOTS.size() - 1) {
+            return;
         }
+        var slot = Math.floor(at).toNumber();
+        var part = at - slot;
+        var y = SLOTS[slot] + (SLOTS[slot + 1] - SLOTS[slot]) * part;
+        // The title is as bright as the selected item, wherever it is.
+        var from = title && slot == 1 ? Ui.TEXT : COLORS[slot];
+        var color = Ui.blend(from, COLORS[slot + 1], part);
+        var font = Rez.Fonts.Regular28;
+        var width = 320;
+        if (title) {
+            font = Rez.Fonts.Serif35;
+        } else if (distance.abs() < 0.5) {
+            font = Rez.Fonts.Medium30;
+            width = 296;
+        } else if (distance > 1.5 || distance < -1) {
+            font = Rez.Fonts.Regular25;
+            width = 240;
+        } else if (distance < 0) {
+            width = 260;
+        }
+        Ui.text(dc, 208, y, font, color, title ? label : Ui.fit(dc, label, font, width), Ui.CENTER);
     }
 }
 
 //! Shared input handling. Subclasses say what picking an item does.
-class ListDelegate extends WatchUi.BehaviorDelegate {
+class ListDelegate extends ScrollDelegate {
     protected var _view as ListView;
 
     function initialize(view as ListView) {
-        BehaviorDelegate.initialize();
+        ScrollDelegate.initialize();
         _view = view;
+    }
+
+    protected function scroller() as Scroller? {
+        return _view.scroller;
     }
 
     function pick(i as Number) as Void {
     }
 
     private function pickIfAny(i as Number) as Void {
-        if (i < _view.size()) {
+        if (i >= 0 && i < _view.size()) {
             pick(i);
         }
     }
 
-    function onNextPage() as Boolean {
-        _view.move(1);
-        return true;
-    }
-
-    function onPreviousPage() as Boolean {
-        _view.move(-1);
-        return true;
-    }
-
     function onKey(event as KeyEvent) as Boolean {
-        if (event.getKey() != WatchUi.KEY_ENTER) {
-            return false;
+        switch (event.getKey()) {
+            case WatchUi.KEY_ENTER:
+                pickIfAny(_view.selected());
+                return true;
+            case WatchUi.KEY_UP:
+                _view.move(-1);
+                return true;
+            case WatchUi.KEY_DOWN:
+                _view.move(1);
+                return true;
         }
-        pickIfAny(_view.selected);
-        return true;
+        return false;
     }
 
     function onTap(event as ClickEvent) as Boolean {
         var y = event.getCoordinates()[1];
-        if (y < 146) {
-            _view.move(-1);
-        } else {
-            pickIfAny(_view.selected + (y < 242 ? 0 : (y < 313 ? 1 : 2)));
-        }
+        pickIfAny(_view.selected() + (y < 146 ? -1 : (y < 242 ? 0 : (y < 313 ? 1 : 2))));
         return true;
     }
 

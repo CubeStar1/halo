@@ -1,6 +1,6 @@
 # Halo: a general AI chat client for the Garmin Forerunner 265
 
-Handoff from a design conversation on 2026-12-31. The design is approved. The server exists in `server/`; the full watch app is in `watch/`, tested in the simulator, not yet on the real watch.
+Handoff from a design conversation on 2026-12-31. The design is approved. The server exists in `server/`; the full watch app is in `watch/`, and the owner has confirmed it works on the real watch.
 
 ## Goal
 A general chat app on the owner's Forerunner 265 that talks to an AI model through a small server. It should feel as clean as the Claude app. It is for personal use, sideloaded over USB.
@@ -30,7 +30,7 @@ Watch app (Monkey C) -> Bluetooth -> Garmin Connect on the phone -> HTTPS -> Fas
 3. Home, Thinking and Answer, with custom fonts. (Done in the simulator.)
 4. Keyboard. (Done in the simulator.)
 5. Quick asks, Chats, Follow up, Phone not connected, Glance. (Done in the simulator.)
-6. Test everything on the real watch: tunnel, touch, holding a key, frame rate, battery.
+6. Run it on the real watch. (Done on 2026-12-31, through ngrok. Battery use and holding a key for digits have not been checked specifically.)
 
 ## Division of work
 Claude Code writes the code and can run command-line builds if the SDK is installed. The owner runs the simulator, copies the `.prg` to `GARMIN/APPS` and tests on the watch. Ask for a photo or description of the result; do not claim a watch build works until the owner confirms it.
@@ -42,7 +42,7 @@ watch/    manifest.xml, monkey.jungle, source/, resources/
 ```
 
 ## Constraints and traps
-Run `uv run run.py` in `watch/` for the simulator, which uses `http://localhost:8000`.
+Steps for the real watch are in `docs/run-on-watch.md`. Run `uv run run.py` in `watch/` for the simulator, which uses `http://localhost:8000`.
 The real watch needs a public HTTPS address: run `ngrok http 8000`, then `uv run run.py --watch` builds `watch/bin/halo-watch.prg` with the current tunnel address. A new address means rebuilding and copying again.
 
 Items marked (verify) come from general knowledge and were not checked against current docs. Check them in the installed SDK's docs and its Forerunner 265 device files.
@@ -56,7 +56,7 @@ Items marked (verify) come from general knowledge and were not checked against c
 - Custom fonts are bitmap fonts, one per size, holding only the glyphs you include. The supplied fonts cover basic Latin only (up to U+00FF). `watch/tools/make_fonts.py` makes the bitmap fonts. The server asks for romanised replies and drops characters outside Latin.
 - The server reduces answers to simple markdown and drops emoji and unsupported characters (`server/halo/text.py`). `watch/source/Markdown.mc` draws it. Change the two together.
 - The screen has 16-bit colour, so dark greys can pick up a tint. See `SURFACE` in `watch/source/Ui.mc`.
-- Every action must also work with the physical buttons, since touch can be turned off: START selects, UP/DOWN scroll, BACK goes back.
+- Touch comes first (owner's decision): only watches with touchscreens will be supported. Keep the buttons working simply: START selects, UP/DOWN scroll, BACK goes back.
 - AMOLED: keep backgrounds pure black and avoid keeping the screen lit.
 
 ## Security

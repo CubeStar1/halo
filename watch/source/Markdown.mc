@@ -250,7 +250,14 @@ module Markdown {
                     x = 0;
                 }
                 run.x = x;
-                line.runs.add(run);
+                var last = line.runs.size() > 0 ? line.runs[line.runs.size() - 1] : null;
+                if (j == 0 && last != null && last.style == run.style && run.style != Run.CODE) {
+                    // One longer piece is quicker to draw than separate words.
+                    last.text += " " + run.text;
+                    last.width = x + run.width - last.x;
+                } else {
+                    line.runs.add(run);
+                }
                 x += run.width;
             }
             used = x;

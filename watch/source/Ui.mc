@@ -100,6 +100,17 @@ module Ui {
         arc(dc, 208, 208, 199, 5, start + span * first / total, start + span * (first + visible) / total);
     }
 
+    //! A colour part of the way from one to another.
+    function blend(from as Number, to as Number, part as Float) as Number {
+        var result = 0;
+        for (var shift = 16; shift >= 0; shift -= 8) {
+            var a = (from >> shift) & 0xff;
+            var b = (to >> shift) & 0xff;
+            result |= (a + (b - a) * part).toNumber() << shift;
+        }
+        return result;
+    }
+
     //! Cut a string to a width, ending in an ellipsis if it did not fit.
     function fit(dc as Dc, s as String, id as ResourceId, width as Number) as String {
         var f = font(id);

@@ -1,236 +1,248 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.WatchUi;
 
-//! One question and its answer. The question sits in a bubble above the first lines and scrolls away
-//! with them. The reply button follows the last line.
+//! One question and its answer, scrolled as one piece: the question's bubble, the answer, then the reply
+//! button. Pulling past the top or bottom opens the previous or next question in the chat.
 class AnswerView extends WatchUi.View {
     private const LEFT = 56;
     private const WIDTH = 308;
-    //! Where the first line's box starts once the question has scrolled away.
-    private const TOP = 71;
-    //! Lowest edge of a line that stays inside the round screen, and the lowest that leaves room for the button.
-    private const BOTTOM = 351;
-    private const BOTTOM_WITH_REPLY = 303;
-    //! Code blocks are wider than text, so they start lower and end higher.
-    private const CODE_TOP_SHIFT = 11;
-    private const CODE_BOTTOM_SHIFT = 15;
     private const CODE_PAD = 5;
+    //! Where the reply button rests, at the end of the scroll.
     private const REPLY_Y = 340;
-    //! Question lines, so that at least one line of the answer always fits below.
+    //! Pull needed to change question.
+    private const PULL = 45;
+    //! How far a button press scrolls.
+    private const STEP = 230;
     private const MAX_QUESTION = 7;
 
+    var scroller as Scroller = new Scroller(0);
+
     private var _answer as Answer;
-    private var _lines as Array<RichLine>?;
     private var _question as Array<String> = [] as Array<String>;
-    //! Where the first line starts while the question is showing.
-    private var _firstY as Number = TOP;
-    //! Loads the next page or another turn. Null when idle.
+    private var _bubbleWidth as Number = 0;
+    private var _lines as Array<RichLine>?;
+    //! Top of each line and of the reply button's centre, before scrolling.
+    private var _tops as Array<Number> = [] as Array<Number>;
+    private var _replyY as Number = REPLY_Y;
+    //! Loads the rest of a long answer, or another question. Null when idle.
     private var _loading as HaloRequest?;
+    private var _changing as Boolean = false;
+    private var _failed as Boolean = false;
 
     function initialize(answer as Answer) {
         View.initialize();
         _answer = answer;
+        scroller.position = answer.scroll;
     }
 
     function onHide() as Void {
+        _answer.scroll = scroller.position - scroller.pull();
+        scroller.stop();
+        cancelLoading();
+    }
+
+    private function cancelLoading() as Void {
         if (_loading != null) {
             (_loading as HaloRequest).cancel();
-            _loading = null;
         }
-    }
-
-    function onUpdate(dc as Dc) as Void {
-        Ui.clear(dc);
-        Ui.startMarker(dc);
-
-        if (_loading != null) {
-            Ui.text(dc, 208, 24, Rez.Fonts.Regular23, Ui.MUTED, "Loading", Ui.CENTER);
-        } else if (_answer.turns > 1) {
-            Ui.text(dc, 208, 24, Rez.Fonts.Regular23, Ui.MUTED, _answer.turn + " of " + _answer.turns, Ui.CENTER);
-        }
-        if (_lines == null) {
-            _lines = Markdown.layout(dc, _answer.body, WIDTH);
-            _question = Ui.wrap(dc, _answer.question, Rez.Fonts.Regular25, 232);
-            if (_question.size() > MAX_QUESTION) {
-                _question = _question.slice(0, MAX_QUESTION);
-                _question[MAX_QUESTION - 1] += "\u2026";
-            }
-            _firstY = 48 + bubbleHeight() + 11;
-        }
-        if (_answer.top == 0) {
-            drawQuestion(dc);
-        }
-        var shown = fitting(_answer.top, BOTTOM);
-        drawLines(dc, _answer.top, shown);
-        if (atEnd()) {
-            Ui.pill(dc, 178, REPLY_Y - 30, 60, 60, 30, Ui.SURFACE);
-            Ui.icon(dc, 208, REPLY_Y, Rez.Drawables.Reply);
-        }
-        if (_answer.top > 0 || !atEnd()) {
-            // Pages not fetched yet count as about this much text again. The button counts as two lines.
-            var total = (_lines as Array<RichLine>).size() * _answer.pages / _answer.page + 2;
-            Ui.scrollBar(dc, _answer.top, atEnd() ? total - _answer.top : shown, total);
-        }
-    }
-
-    private function startY(top as Number) as Number {
-        var y = top == 0 ? _firstY : TOP;
-        var lines = _lines as Array<RichLine>;
-        if (top < lines.size() && lines[top].code != null) {
-            y += top == 0 ? CODE_PAD + 1 : CODE_TOP_SHIFT;
-        }
-        return y;
-    }
-
-    //! How many lines fit from a first line down to a lowest edge.
-    private function fitting(top as Number, bottom as Number) as Number {
-        var lines = _lines as Array<RichLine>;
-        var y = startY(top);
-        var i = top;
-        while (i < lines.size()) {
-            y += lines[i].height + (i > top ? lines[i].gap : 0);
-            if (y > bottom - (lines[i].code != null ? CODE_BOTTOM_SHIFT : 0)) {
-                break;
-            }
-            i++;
-        }
-        return i - top;
-    }
-
-    private function drawLines(dc as Dc, top as Number, count as Number) as Void {
-        var lines = _lines as Array<RichLine>;
-        // Backgrounds first: one for each code block, or the part of it on screen.
-        var y = startY(top);
-        var blockTop = -1;
-        for (var i = top; i <= top + count; i++) {
-            var gap = i > top && i < lines.size() ? lines[i].gap : 0;
-            var inBlock = i < top + count && lines[i].code != null;
-            if (blockTop >= 0 && (!inBlock || gap > 0)) {
-                Ui.pill(dc, 47, blockTop - CODE_PAD, 313, y - blockTop + 2 * CODE_PAD, 14, Ui.SURFACE);
-                blockTop = -1;
-            }
-            if (i < top + count) {
-                y += gap;
-                if (inBlock && blockTop < 0) {
-                    blockTop = y;
-                }
-                y += lines[i].height;
-            }
-        }
-        y = startY(top);
-        for (var i = top; i < top + count; i++) {
-            y += i > top ? lines[i].gap : 0;
-            Markdown.draw(dc, lines[i], LEFT, y);
-            y += lines[i].height;
-        }
-    }
-
-    private function bubbleHeight() as Number {
-        return _question.size() * 31 + 22;
-    }
-
-    private function drawQuestion(dc as Dc) as Void {
-        var width = 0;
-        for (var i = 0; i < _question.size(); i++) {
-            var w = dc.getTextWidthInPixels(_question[i], Ui.font(Rez.Fonts.Regular25));
-            width = w > width ? w : width;
-        }
-        var left = 346 - width - 44;
-        Ui.pill(dc, left, 48, width + 44, bubbleHeight(), 26, Ui.SURFACE);
-        for (var i = 0; i < _question.size(); i++) {
-            Ui.text(dc, left + 22, 75 + 31 * i, Rez.Fonts.Regular25, Ui.TEXT, _question[i], Ui.LEFT);
-        }
+        _loading = null;
+        _changing = false;
     }
 
     private function allLoaded() as Boolean {
         return _answer.page >= _answer.pages;
     }
 
-    //! Whether the last line is showing with room for the reply button.
-    function atEnd() as Boolean {
-        if (_lines == null || !allLoaded()) {
-            return false;
+    private function layout(dc as Dc) as Void {
+        _question = Ui.wrap(dc, _answer.question, Rez.Fonts.Regular25, 232);
+        if (_question.size() > MAX_QUESTION) {
+            _question = _question.slice(0, MAX_QUESTION);
+            _question[MAX_QUESTION - 1] += "\u2026";
         }
-        return _answer.top + fitting(_answer.top, BOTTOM_WITH_REPLY) >= (_lines as Array<RichLine>).size();
+        _bubbleWidth = 0;
+        for (var i = 0; i < _question.size(); i++) {
+            var w = dc.getTextWidthInPixels(_question[i], Ui.font(Rez.Fonts.Regular25)) + 44;
+            _bubbleWidth = w > _bubbleWidth ? w : _bubbleWidth;
+        }
+
+        var lines = Markdown.layout(dc, _answer.body, WIDTH);
+        var tops = [] as Array<Number>;
+        var y = 48 + bubbleHeight() + 11;
+        for (var i = 0; i < lines.size(); i++) {
+            y += i > 0 ? lines[i].gap : (lines[i].code != null ? CODE_PAD + 1 : 0);
+            tops.add(y);
+            y += lines[i].height;
+        }
+        _lines = lines;
+        _tops = tops;
+        _replyY = y + 37 < REPLY_Y ? REPLY_Y : y + 37;
+        scroller.limit = (_replyY - REPLY_Y).toFloat();
     }
 
-    //! The first line to show so that a line further down is the last one on screen.
-    private function screenBefore(line as Number) as Number {
-        if (fitting(0, BOTTOM) > line) {
-            return 0;
-        }
-        var top = line;
-        while (top > 1 && top - 1 + fitting(top - 1, BOTTOM) > line) {
-            top--;
-        }
-        return top == line ? line - 1 : top;
+    private function bubbleHeight() as Number {
+        return _question.size() * 31 + 22;
     }
 
-    //! The furthest it is useful to scroll.
-    private function lastTop() as Number {
-        var size = (_lines as Array<RichLine>).size();
-        var bottom = allLoaded() ? BOTTOM_WITH_REPLY : BOTTOM;
-        var top = size - 1;
-        while (top > 1 && top - 1 + fitting(top - 1, bottom) >= size) {
-            top--;
-        }
-        return top < 1 ? 1 : top;
-    }
-
-    //! Move by almost a screen, keeping one line for context. Past either end, change question.
-    function scroll(direction as Number) as Void {
+    function onUpdate(dc as Dc) as Void {
+        Ui.clear(dc);
         if (_lines == null) {
+            layout(dc);
+        }
+        if (!allLoaded() && _loading == null && !_failed) {
+            // Fetch the rest straight away, so scrolling does not have to wait for it.
+            load(_answer.turn, _answer.page + 1, method(:onMore));
+        }
+
+        var shift = Math.round(scroller.position).toNumber();
+        drawTop(dc, shift);
+        drawLines(dc, shift);
+        drawEnd(dc, _replyY - shift);
+
+        Ui.startMarker(dc);
+        // Pages not fetched yet count as about this much text again.
+        var length = scroller.limit.toNumber() * _answer.pages / _answer.page;
+        if (length > 0) {
+            var at = (scroller.position - scroller.pull()).toNumber();
+            Ui.scrollBar(dc, at, 300, length + 300);
+        }
+    }
+
+    private function drawTop(dc as Dc, shift as Number) as Void {
+        if (_changing) {
+            Ui.text(dc, 208, 24, Rez.Fonts.Regular23, Ui.MUTED, "Loading", Ui.CENTER);
+        } else if (turnPull() < -10 && _answer.turn > 1) {
+            hint(dc, 28, "Previous", turnPull());
+        } else if (_answer.turns > 1 && shift < 40) {
+            Ui.text(dc, 208, 24 - shift, Rez.Fonts.Regular23, Ui.MUTED, _answer.turn + " of " + _answer.turns, Ui.CENTER);
+        }
+        var y = 48 - shift;
+        if (y + bubbleHeight() > 0) {
+            var left = 346 - _bubbleWidth;
+            Ui.pill(dc, left, y, _bubbleWidth, bubbleHeight(), 26, Ui.SURFACE);
+            for (var i = 0; i < _question.size(); i++) {
+                Ui.text(dc, left + 22, y + 27 + 31 * i, Rez.Fonts.Regular25, Ui.TEXT, _question[i], Ui.LEFT);
+            }
+        }
+    }
+
+    private function drawEnd(dc as Dc, y as Number) as Void {
+        if (y < 450) {
+            if (allLoaded()) {
+                Ui.pill(dc, 178, y - 30, 60, 60, 30, Ui.SURFACE);
+                Ui.icon(dc, 208, y, Rez.Drawables.Reply);
+            } else {
+                Ui.text(dc, 208, y, Rez.Fonts.Regular23, Ui.MUTED, _failed ? "Pull to retry" : "Loading", Ui.CENTER);
+            }
+        }
+        var pull = turnPull();
+        if (pull > 10 && allLoaded() && _answer.turn < _answer.turns) {
+            hint(dc, 374, "Next", pull);
+        }
+    }
+
+    //! Says what letting go will do, brighter once pulled far enough.
+    private function hint(dc as Dc, y as Number, label as String, pull as Number) as Void {
+        Ui.text(dc, 208, y, Rez.Fonts.Regular23, pull.abs() >= PULL ? Ui.TEXT : Ui.FAINT, label, Ui.CENTER);
+    }
+
+    private function drawLines(dc as Dc, shift as Number) as Void {
+        var lines = _lines as Array<RichLine>;
+        // The background of a code block goes behind all of its lines, on or off screen.
+        var i = 0;
+        while (i < lines.size()) {
+            if (lines[i].code == null) {
+                i++;
+                continue;
+            }
+            var top = _tops[i];
+            do {
+                i++;
+            } while (i < lines.size() && lines[i].code != null && lines[i].gap == 0);
+            var bottom = _tops[i - 1] + lines[i - 1].height;
+            if (bottom + CODE_PAD > shift && top - CODE_PAD < shift + 416) {
+                Ui.pill(dc, 47, top - CODE_PAD - shift, 313, bottom - top + 2 * CODE_PAD, 14, Ui.SURFACE);
+            }
+        }
+        for (i = 0; i < lines.size(); i++) {
+            var y = _tops[i] - shift;
+            if (y >= 416) {
+                break;
+            }
+            if (y + lines[i].height > 0) {
+                Markdown.draw(dc, lines[i], LEFT, y);
+            }
+        }
+    }
+
+    //! The pull past an end, counted only if the drag began there. Scrolling to an end never changes question.
+    private function turnPull() as Number {
+        var pull = scroller.pull().toNumber();
+        var fromEnd = pull < 0 ? scroller.dragStart <= 2 : scroller.dragStart >= scroller.limit - 2;
+        return fromEnd ? pull : 0;
+    }
+
+    //! The finger was lifted. Far enough past an end, change question.
+    function release() as Void {
+        var pull = turnPull();
+        if (pull <= -PULL) {
+            openTurn(-1);
+        } else if (pull >= PULL && !allLoaded()) {
+            _failed = false;
+        } else if (pull >= PULL) {
+            openTurn(1);
+        }
+        scroller.release();
+    }
+
+    //! Scroll with the buttons.
+    function step(direction as Number) as Void {
+        var at = scroller.position;
+        if (direction < 0 && at <= 0) {
+            openTurn(-1);
+        } else if (direction > 0 && at >= scroller.limit && allLoaded()) {
+            openTurn(1);
+        } else {
+            scroller.glideTo(at + direction * STEP);
+        }
+    }
+
+    function replyAt(y as Number) as Boolean {
+        return allLoaded() && (y - (_replyY - scroller.position)).abs() < 42;
+    }
+
+    private function openTurn(direction as Number) as Void {
+        var turn = _answer.turn + direction;
+        if (turn < 1 || turn > _answer.turns || _changing) {
             return;
         }
-        var top = _answer.top;
-        if (direction < 0) {
-            if (top == 0) {
-                openTurn(_answer.turn - 1, _answer.previous);
-            } else {
-                _answer.top = screenBefore(top);
-            }
-        } else if (atEnd()) {
-            openTurn(_answer.turn + 1, _answer.next);
-        } else {
-            var last = lastTop();
-            var step = fitting(top, BOTTOM) - 1;
-            top += step < 1 ? 1 : step;
-            _answer.top = top > last ? last : top;
-            if (top >= last && !allLoaded()) {
-                load(_answer.turn, _answer.page + 1, method(:onMore));
-            }
+        var loaded = direction < 0 ? _answer.previous : _answer.next;
+        if (loaded != null) {
+            show(loaded);
+            return;
         }
+        cancelLoading();
+        _changing = true;
+        load(turn, 1, method(:onTurn));
         WatchUi.requestUpdate();
     }
 
-    private function openTurn(turn as Number, loaded as Answer?) as Void {
-        if (turn < 1 || turn > _answer.turns) {
-            return;
-        }
-        if (loaded != null) {
-            show(loaded);
-        } else {
-            load(turn, 1, method(:onTurn));
-        }
-    }
-
     private function show(answer as Answer) as Void {
-        onHide();
+        cancelLoading();
         answer.turns = _answer.turns;
-        answer.top = 0;
         _answer = answer;
         _lines = null;
+        _failed = false;
+        scroller.jumpTo(0.0);
         Nav.answer = answer;
         WatchUi.requestUpdate();
     }
 
     private function load(turn as Number, page as Number, onDone as DoneMethod) as Void {
-        if (_loading == null) {
-            var request = new HaloRequest("/v1/chats/" + _answer.chat + "?turn=" + turn + "&page=" + page, null);
-            _loading = request;
-            request.start(onDone, method(:onLoadFailed));
-        }
+        var request = new HaloRequest("/v1/chats/" + _answer.chat + "?turn=" + turn + "&page=" + page, null);
+        _loading = request;
+        request.start(onDone, method(:onLoadFailed));
     }
 
     function onMore(data as Dictionary) as Void {
@@ -244,7 +256,6 @@ class AnswerView extends WatchUi.View {
     }
 
     function onTurn(data as Dictionary) as Void {
-        _loading = null;
         var other = new Answer(data);
         if (other.turn < _answer.turn) {
             other.link(_answer);
@@ -254,41 +265,47 @@ class AnswerView extends WatchUi.View {
         show(other);
     }
 
-    //! Keep the current text: scrolling again retries.
     function onLoadFailed(code as Number, message as String?) as Void {
+        _failed = !_changing;
         _loading = null;
+        _changing = false;
         WatchUi.requestUpdate();
     }
 }
 
-class AnswerDelegate extends WatchUi.BehaviorDelegate {
+class AnswerDelegate extends ScrollDelegate {
     private var _view as AnswerView;
 
     function initialize(view as AnswerView) {
-        BehaviorDelegate.initialize();
+        ScrollDelegate.initialize();
         _view = view;
     }
 
-    function onNextPage() as Boolean {
-        _view.scroll(1);
-        return true;
+    protected function scroller() as Scroller? {
+        return _view.scroller;
     }
 
-    function onPreviousPage() as Boolean {
-        _view.scroll(-1);
-        return true;
+    protected function onLifted() as Void {
+        _view.release();
     }
 
     function onKey(event as KeyEvent) as Boolean {
-        if (event.getKey() != WatchUi.KEY_ENTER) {
-            return false;
+        switch (event.getKey()) {
+            case WatchUi.KEY_ENTER:
+                Nav.followUp();
+                return true;
+            case WatchUi.KEY_UP:
+                _view.step(-1);
+                return true;
+            case WatchUi.KEY_DOWN:
+                _view.step(1);
+                return true;
         }
-        Nav.followUp();
-        return true;
+        return false;
     }
 
     function onTap(event as ClickEvent) as Boolean {
-        if (_view.atEnd() && event.getCoordinates()[1] >= 300) {
+        if (_view.replyAt(event.getCoordinates()[1])) {
             Nav.followUp();
         }
         return true;

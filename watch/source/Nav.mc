@@ -15,8 +15,7 @@ class Answer {
     //! Which question in the chat this is, from 1, and how many there are.
     var turn as Number;
     var turns as Number;
-    //! First line on screen. At 0 the question is shown above it.
-    var top as Number = 0;
+    var scroll as Float = 0.0;
     //! Neighbouring turns already loaded.
     var previous as Answer?;
     var next as Answer?;
