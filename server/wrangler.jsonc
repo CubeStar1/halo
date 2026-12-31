@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "halo",
+  "main": "src/entry.py",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["python_workers"],
+  // Secrets are not here. Locally they come from .env, once deployed from `wrangler secret put`.
+  "vars": { "MODEL": "openai:gpt-6-luna" },
+  "d1_databases": [{ "binding": "DB", "database_name": "halo" }]
+}

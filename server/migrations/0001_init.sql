@@ -1,0 +1,29 @@
+CREATE TABLE chats (
+  id      TEXT PRIMARY KEY,
+  title   TEXT NOT NULL,
+  updated REAL NOT NULL
+);
+CREATE INDEX chats_updated ON chats (updated);
+
+-- pos counts from 1: questions are odd, answers even, so turn n is pos 2n-1 and 2n.
+CREATE TABLE messages (
+  chat_id  TEXT NOT NULL REFERENCES chats (id),
+  pos      INTEGER NOT NULL,
+  role     TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  content  TEXT NOT NULL,
+  question TEXT, -- user messages only: the tidied question, shown on the watch
+  PRIMARY KEY (chat_id, pos)
+);
+
+-- One row per request from the watch. The id is the watch's own request id.
+CREATE TABLE jobs (
+  id      TEXT PRIMARY KEY,
+  state   TEXT NOT NULL CHECK (state IN ('running', 'done', 'failed')),
+  started REAL NOT NULL,
+  chat_id TEXT,
+  turn    INTEGER,
+  status  INTEGER, -- the HTTP status, error code and message of a failure
+  code    TEXT,
+  message TEXT
+);
+CREATE INDEX jobs_started ON jobs (started);

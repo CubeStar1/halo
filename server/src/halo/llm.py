@@ -54,7 +54,7 @@ def make_agent(model: Model | str) -> Agent[None, Reply]:
 
 async def ask(agent: Agent[None, Reply], prompt: str, past: list[Message]) -> Reply:
     history: list[ModelMessage] = []
-    for m in past[-HISTORY:]:
+    for m in past:
         if m.role == "user":
             history.append(ModelRequest(parts=[UserPromptPart(content=m.content)]))
         else:

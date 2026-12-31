@@ -1,6 +1,6 @@
 # API
 
-Implemented in `server/halo/main.py`.
+Implemented in `server/src/halo/main.py`.
 
 All requests: `Authorization: Bearer <watch token>`, JSON, over HTTPS (plain HTTP on localhost). The top level of every response is a JSON object. Keep responses small: aim for under 2 KB, then tune on the real watch.
 
@@ -22,7 +22,7 @@ Finished (200):
 ```
 `body` can contain `# ` headings, `- ` and `1. ` lists, `**bold**`, `` `code` `` and ``` code blocks, and nothing else of markdown. Joining the pages in order, with nothing between them, gives the whole answer. `q` is the cleaned-up question shown in the bubble. `title` names the chat in lists. `turn` counts questions in the chat from 1.
 
-Still working after a few seconds (202): `{"job": "j-19"}`
+Still working after a few seconds (202): `{"job": "r-81f2"}`. The job is the `id` of the request.
 
 ## GET /v1/jobs/:id
 Same responses as above. Poll about every 2 seconds, and give up after about 30.

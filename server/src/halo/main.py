@@ -3,12 +3,9 @@
 import asyncio
 import hmac
 import logging
-import secrets
-import time
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
-from typing import Annotated, Literal
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
@@ -19,11 +16,10 @@ from starlette.exceptions import HTTPException
 
 from . import llm
 from .config import Settings, get_settings
-from .store import Chat, Message, Store
+from .store import D1, Store, Turn
 from .text import clean_markdown, one_line, paginate
 
 log = logging.getLogger("halo")
-JOB_TTL = 600
 
 
 class ApiError(Exception):
@@ -39,32 +35,22 @@ class AskBody(BaseModel):
     turn: Annotated[int, Field(ge=1)] | None = None  # for more and shorter: the answer they are about
 
 
-@dataclass
-class Job:
-    request_id: str
-    task: asyncio.Task[dict]
-    id: str = field(default_factory=lambda: "j-" + secrets.token_hex(6))
-    created: float = field(default_factory=time.monotonic)
-
-
-def answer(chat: Chat, turn: int, page: int = 1) -> dict:
-    """One question and its reply, as the watch expects them. Turns count from 1."""
-    turns = len(chat.messages) // 2
-    if not 1 <= turn <= turns:
+def page_of(t: Turn | None, page: int = 1) -> dict:
+    """One question and its reply, as the watch expects them."""
+    if not t:
         raise ApiError(400, "bad_request", "No such turn")
-    question, reply = chat.messages[2 * turn - 2].question, chat.messages[2 * turn - 1].content
-    pages = paginate(reply)
+    pages = paginate(t.reply)
     if not 1 <= page <= len(pages):
         raise ApiError(400, "bad_request", "No such page")
     return {
-        "chat": chat.id,
-        "title": chat.title,
-        "q": question,
+        "chat": t.chat,
+        "title": t.title,
+        "q": t.question,
         "body": pages[page - 1],
         "page": page,
         "pages": len(pages),
-        "turn": turn,
-        "turns": turns,
+        "turn": t.turn,
+        "turns": t.turns,
     }
 
 
@@ -73,18 +59,21 @@ class State:
     settings: Settings
     store: Store
     agent: Agent[None, llm.Reply]
-    jobs: dict[str, Job] = field(default_factory=dict)
+    keep_alive: Callable[[Any], Any]  # lets a task outlast the request that started it
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    settings = get_settings()
-    app.state.halo = State(settings, Store(settings.data_dir), llm.make_agent(settings.model))
-    yield
+_shared: tuple[Settings, Agent[None, llm.Reply]] | None = None
 
 
 def get_state(request: Request) -> State:
-    return request.app.state.halo
+    global _shared
+    from workers import wait_until  # only exists on Cloudflare
+
+    env = request.scope["env"]
+    if not _shared:
+        settings = get_settings(env)
+        _shared = settings, llm.make_agent(settings.model)
+    return State(_shared[0], Store(D1(env.DB)), _shared[1], wait_until)
 
 
 StateDep = Annotated[State, Depends(get_state)]
@@ -98,7 +87,6 @@ def check_token(state: StateDep, authorization: Annotated[str, Header()] = "") -
 
 app = FastAPI(
     title="Halo",
-    lifespan=lifespan,
     dependencies=[Depends(check_token)],
     docs_url=None,
     redoc_url=None,
@@ -122,80 +110,79 @@ async def on_http_error(_: Request, e: HTTPException) -> JSONResponse:
     return JSONResponse({"error": "bad_request", "message": "Not found"}, e.status_code)
 
 
-async def run(state: State, body: AskBody, chat: Chat | None) -> dict:
+async def answer(state: State, body: AskBody, turns: int) -> None:
+    """Ask the model and save the result. `turns` is the number already in the chat."""
     prompt = llm.build_prompt(body.mode, body.text)
-    past = chat.messages if chat else []
-    if body.mode in llm.LABELS and body.turn:
-        past = past[: 2 * body.turn]  # so "your last answer" is the one being read
+    # For more and shorter, "your last answer" is the one being read.
+    upto = min(body.turn, turns) if body.mode in llm.LABELS and body.turn else turns
+    past = await state.store.history(body.chat, upto, llm.HISTORY) if body.chat else []
     try:
         async with asyncio.timeout(state.settings.model_timeout):
             reply = await llm.ask(state.agent, prompt, past)
     except TimeoutError:
         raise ApiError(504, "upstream", "That took too long. Try again.")
-    except Exception:
-        log.exception("Model call failed")
-        raise ApiError(502, "upstream", "Couldn't get an answer")
     text = clean_markdown(reply.body)
     if not text:
         raise ApiError(502, "upstream", "Can't show that answer here")
     q = llm.LABELS.get(body.mode or "") or one_line(reply.q, 120) or one_line(body.text, 120)
-    user = Message(role="user", content=prompt, id=body.id, question=q)
-    assistant = Message(role="assistant", content=text)
-    saved = state.store.add(chat.id if chat else None, one_line(reply.title, 40) or one_line(q, 40), user, assistant)
-    return answer(saved, len(saved.messages) // 2)
+    title = one_line(reply.title, 40) or one_line(q, 40)
+    await state.store.finish(body.id, body.chat, title, prompt, q, text)
 
 
-async def result(job: Job, seconds: float) -> JSONResponse:
-    # asyncio.wait leaves the task running if time runs out or the watch disconnects.
-    await asyncio.wait([job.task], timeout=seconds)
-    if not job.task.done():
-        return JSONResponse({"job": job.id}, 202)
-    return JSONResponse(job.task.result())
+async def run(state: State, body: AskBody, turns: int) -> None:
+    try:
+        await answer(state, body, turns)
+    except ApiError as e:
+        await state.store.fail(body.id, e.status, e.code, e.message)
+    except Exception:
+        log.exception("Could not answer")
+        await state.store.fail(body.id, 502, "upstream", "Couldn't get an answer")
+
+
+async def result(state: State, job_id: str) -> JSONResponse:
+    job = await state.store.job(job_id)
+    if not job:
+        raise ApiError(404, "bad_request", "That answer has expired")
+    if job.state == "running":
+        return JSONResponse({"job": job_id}, 202)
+    if job.state == "failed":
+        raise ApiError(job.status or 504, job.code or "upstream", job.message or "That took too long. Try again.")
+    return JSONResponse(page_of(await state.store.turn(job.chat_id, job.turn)))
 
 
 @app.post("/v1/ask")
 async def ask(body: AskBody, state: StateDep) -> JSONResponse:
-    now = time.monotonic()
-    wait = state.settings.reply_wait
-    for old in [j for j in state.jobs.values() if j.task.done() and now - j.created > JOB_TTL]:
-        del state.jobs[old.id]
-
-    # A resend joins the first attempt, unless that failed.
-    for job in state.jobs.values():
-        if job.request_id == body.id and not (job.task.done() and job.task.exception()):
-            return await result(job, wait)
-    if found := state.store.find_request(body.id):
-        return JSONResponse(answer(*found))
-
-    chat = state.store.chats.get(body.chat) if body.chat else None
-    if body.chat and not chat:
+    turns = await state.store.turns(body.chat) if body.chat else 0
+    if body.chat and not turns:
         raise ApiError(400, "bad_request", "Chat not found")
     if body.mode in llm.LABELS:
-        if not chat:
+        if not turns:
             raise ApiError(400, "bad_request", "Nothing to follow up on")
     elif not body.text:
         raise ApiError(400, "bad_request", "Type a question first")
 
-    job = Job(body.id, asyncio.create_task(run(state, body, chat)))
-    state.jobs[job.id] = job
-    return await result(job, wait)
+    # A resend does not ask again, unless the first attempt failed.
+    if await state.store.claim(body.id):
+        task = asyncio.create_task(run(state, body, turns))
+        state.keep_alive(task)
+        # asyncio.wait leaves the task running if time runs out.
+        await asyncio.wait([task], timeout=state.settings.reply_wait)
+    return await result(state, body.id)
 
 
 @app.get("/v1/jobs/{job_id}")
 async def get_job(job_id: str, state: StateDep) -> JSONResponse:
-    if job_id not in state.jobs:
-        raise ApiError(404, "bad_request", "That answer has expired")
-    return await result(state.jobs[job_id], 0)
+    return await result(state, job_id)
 
 
 @app.get("/v1/chats")
 async def list_chats(state: StateDep) -> dict:
-    return {"chats": [{"id": c.id, "title": c.title} for c in state.store.recent(10)]}
+    return {"chats": await state.store.recent(10)}
 
 
 @app.get("/v1/chats/{chat_id}")
 async def get_chat(chat_id: str, state: StateDep, turn: int | None = None, page: int = 1) -> dict:
-    if chat_id not in state.store.chats:
+    turns = await state.store.turns(chat_id)
+    if not turns:
         raise ApiError(404, "bad_request", "Chat not found")
-    chat = state.store.chats[chat_id]
-    return answer(chat, len(chat.messages) // 2 if turn is None else turn, page)
+    return page_of(await state.store.turn(chat_id, turns if turn is None else turn), page)

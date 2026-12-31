@@ -13,13 +13,13 @@ A general chat app on the owner's Forerunner 265 that talks to an AI model throu
 
 - The app is called Halo. The watch is a Forerunner 265 (416x416). Development is on Windows.
 - Server: Python, FastAPI and Pydantic AI, so the model provider can be swapped. Start with OpenAI `gpt-6-luna`.
-- Chats are stored as local JSON files, as a `messages` list with `user` and `assistant` roles. No Cloudflare, no database.
-- Run locally for now. No deployment yet.
+- The server is moving to Cloudflare Workers with a D1 database (decided 2026-12-31, on the branch `cloudflare-d1`). `main` still has the version that stores chats as JSON files. Messages keep `user` and `assistant` roles.
+- It runs locally so far. Not deployed yet.
 - No Translate for now.
 - Always use `uv` for Python setup and running.
 
 ## Architecture
-Watch app (Monkey C) -> Bluetooth -> Garmin Connect on the phone -> HTTPS -> FastAPI server -> model provider
+Watch app (Monkey C) -> Bluetooth -> Garmin Connect on the phone -> HTTPS -> FastAPI server (Cloudflare Worker) -> model provider
 
 - Watch: draws screens, handles input, sends short requests, stores only the current chat ID and last answer.
 - Server: holds the provider API key and system prompt, stores history, fixes up terse or misspelled input, splits replies into pages.
@@ -37,7 +37,7 @@ Claude Code writes the code and can run command-line builds if the SDK is instal
 
 ## Suggested layout
 ```
-server/   FastAPI app, tests, .env (git-ignored), data/ (git-ignored)
+server/   FastAPI Worker, D1 migrations, tests, .env (git-ignored)
 watch/    manifest.xml, monkey.jungle, source/, resources/
 ```
 
@@ -54,13 +54,16 @@ Items marked (verify) come from general knowledge and were not checked against c
 - Replies do not stream to the watch.
 - No HTML or CSS. Text and shapes are drawn at pixel positions. Wrap text yourself, or use the SDK's text-fitting helpers.
 - Custom fonts are bitmap fonts, one per size, holding only the glyphs you include. The supplied fonts cover basic Latin only (up to U+00FF). `watch/tools/make_fonts.py` makes the bitmap fonts. The server asks for romanised replies and drops characters outside Latin.
-- The server reduces answers to simple markdown and drops emoji and unsupported characters (`server/halo/text.py`). `watch/source/Markdown.mc` draws it. Change the two together.
+- The server reduces answers to simple markdown and drops emoji and unsupported characters (`server/src/halo/text.py`). `watch/source/Markdown.mc` draws it. Change the two together.
 - The screen has 16-bit colour, so dark greys can pick up a tint. See `SURFACE` in `watch/source/Ui.mc`.
 - Touch comes first (owner's decision): only watches with touchscreens will be supported. Keep the buttons working simply: START selects, UP/DOWN scroll, BACK goes back.
 - AMOLED: keep backgrounds pure black and avoid keeping the screen lit.
 
+- Cloudflare Workers: the bundle can be at most 64 MB, so only one model provider is installed at a time. Libraries must load in `server/src/entry.py`, not during a request, and cannot use randomness while loading (see `patches.py`). Work can continue for 30 seconds after the reply. The free plan allows 10 ms of CPU per request; not yet measured for Halo.
+- A pending answer must be read from D1, not memory: the next request may reach another copy of the Worker.
+
 ## Security
-- Provider API keys live only in `server/.env`. Never put it in the watch app or in git.
+- Provider API keys live only in `server/.env` and, once deployed, in Cloudflare secrets. Never put it in the watch app or in git.
 - The watch sends a separate bearer token, entered through Connect IQ app settings or a git-ignored file. A token inside a build can be extracted, so it must be easy to replace.
 - No daily request limit on the server (owner's decision). Set a spending limit in the provider's console instead.
 - Never commit the Garmin developer key. Tell the owner to back it up.

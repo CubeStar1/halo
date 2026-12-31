@@ -1,7 +1,8 @@
 import asyncio
-import json
+import sqlite3
+import time
 from contextlib import contextmanager
-from unittest.mock import patch
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,10 +11,30 @@ from pydantic_ai.models.function import FunctionModel
 
 from halo.config import Settings
 from halo.llm import make_agent
-from halo.main import app
+from halo.main import State, app, get_state
+from halo.store import STALE, Store
 from halo.text import clean, clean_markdown, paginate
 
 AUTH = {"Authorization": "Bearer secret"}
+MIGRATIONS = Path(__file__).parent.parent / "migrations"
+
+
+class Sqlite:
+    """Stands in for D1, which is SQLite too."""
+
+    def __init__(self):
+        self.db = sqlite3.connect(":memory:", check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA foreign_keys = ON")  # as D1 does
+        for path in sorted(MIGRATIONS.glob("*.sql")):
+            self.db.executescript(path.read_text(encoding="utf-8"))
+
+    async def batch(self, statements):
+        with self.db:
+            return [[dict(r) for r in self.db.execute(sql, args).fetchall()] for sql, args in statements]
+
+    def rows(self, sql):
+        return [tuple(r) for r in self.db.execute(sql)]
 
 
 class Fake:
@@ -37,17 +58,22 @@ def fake():
 
 
 @pytest.fixture
-def client(fake, tmp_path):
-    with start(fake, tmp_path) as c:
+def db():
+    return Sqlite()
+
+
+@pytest.fixture
+def client(fake, db):
+    with start(fake, db) as c:
         yield c
 
 
 @contextmanager
-def start(fake, path, **kw):
-    kw = {"reply_wait": 0.5, "model_timeout": 2, **kw}
-    settings = Settings(watch_token="secret", model="test", data_dir=path, **kw)
-    with patch("halo.main.get_settings", return_value=settings), TestClient(app, headers=AUTH) as c:
-        app.state.halo.agent = make_agent(FunctionModel(fake))
+def start(fake, db, **kw):
+    settings = Settings(watch_token="secret", model="test", **{"reply_wait": 0.5, "model_timeout": 2, **kw})
+    state = State(settings, Store(db), make_agent(FunctionModel(fake)), keep_alive=lambda task: None)
+    app.dependency_overrides[get_state] = lambda: state
+    with TestClient(app, headers=AUTH) as c:
         yield c
 
 
@@ -55,13 +81,13 @@ def ask(client, id="r-1", **kw):
     return client.post("/v1/ask", json={"id": id, "text": "why is sky blu", **kw})
 
 
-def test_ask_saves_a_chat_that_survives_a_restart(client, fake, tmp_path):
+def test_ask_saves_a_chat_that_survives_a_restart(client, fake, db):
     r = ask(client)
     assert r.status_code == 200
     got = r.json()
     assert got == {"chat": got["chat"], "title": "Blue sky", "q": "Why is the sky blue?",
                    "body": "Air scatters blue light.", "page": 1, "pages": 1, "turn": 1, "turns": 1}
-    with start(fake, tmp_path) as again:
+    with start(fake, db) as again:
         assert again.get("/v1/chats").json() == {"chats": [{"id": got["chat"], "title": "Blue sky"}]}
         assert again.get(f"/v1/chats/{got['chat']}").json() == got
         assert ask(again).json() == got  # same id after a restart
@@ -89,17 +115,17 @@ def test_slow_answer_becomes_a_job_and_resend_joins_it(client, fake):
     assert len(fake.calls) == 1
 
 
-def test_follow_up_sends_history(client, fake, tmp_path):
+def test_follow_up_sends_history(client, fake, db):
     chat = ask(client).json()["chat"]
     r = ask(client, "r-2", chat=chat, mode="more", text="").json()
     assert (r["chat"], r["title"], r["q"]) == (chat, "Blue sky", "Tell me more")
     sent = str(fake.calls[1])
     assert "why is sky blu" in sent and "Air scatters blue light." in sent
-    saved = json.loads((tmp_path / "chats" / f"{chat}.json").read_text(encoding="utf-8"))
-    assert [m["role"] for m in saved["messages"]] == ["user", "assistant"] * 2
-    assert saved["messages"][:2] == [
-        {"role": "user", "content": "why is sky blu", "id": "r-1", "question": "Why is the sky blue?"},
-        {"role": "assistant", "content": "Air scatters blue light."},
+    saved = db.rows("SELECT chat_id, pos, role, content, question FROM messages ORDER BY pos")
+    assert [m[1:3] for m in saved] == [(1, "user"), (2, "assistant"), (3, "user"), (4, "assistant")]
+    assert saved[:2] == [
+        (chat, 1, "user", "why is sky blu", "Why is the sky blue?"),
+        (chat, 2, "assistant", "Air scatters blue light.", None),
     ]
     assert ask(client).json()["q"] == "Why is the sky blue?"  # resending the first request still finds it
 
@@ -139,9 +165,9 @@ def test_model_failure_is_reported_and_can_be_retried(client, fake):
     assert ask(client).status_code == 200
 
 
-def test_timeout(fake, tmp_path):
+def test_timeout(fake, db):
     fake.delay = 5
-    with start(fake, tmp_path, model_timeout=0.1) as c:
+    with start(fake, db, model_timeout=0.1) as c:
         r = ask(c)
     assert (r.status_code, r.json()["error"]) == (504, "upstream")
 
@@ -157,11 +183,31 @@ def test_long_answer_is_paged_and_small(client, fake):
     assert client.get(f"/v1/chats/{got['chat']}?page=5").status_code == 400
 
 
-def test_unreadable_chat_file_is_skipped(fake, tmp_path):
-    (tmp_path / "chats").mkdir()
-    (tmp_path / "chats" / "bad.json").write_text("{")
-    with start(fake, tmp_path) as c:
-        assert c.get("/v1/chats").json() == {"chats": []}
+def test_job_that_died_is_reported_and_can_be_retried(client, db):
+    db.db.execute("INSERT INTO jobs (id, state, started) VALUES ('r-1', 'running', ?)", (time.time(),))
+    assert client.get("/v1/jobs/r-1").status_code == 202
+    assert ask(client).status_code == 202  # still running, so not started again
+    db.db.execute("UPDATE jobs SET started = started - ?", (STALE + 1,))
+    r = client.get("/v1/jobs/r-1")
+    assert (r.status_code, r.json()["error"]) == (504, "upstream")
+    assert ask(client).status_code == 200
+    assert client.get("/v1/jobs/nope").status_code == 404
+
+
+def test_only_recent_history_is_sent(client, fake):
+    chat = ask(client, text="question 0").json()["chat"]
+    for n in range(1, 8):
+        ask(client, f"r-{n + 1}", chat=chat, text=f"question {n}")
+    sent = str(fake.calls[-1])
+    assert "question 1'" in sent and "question 0'" not in sent
+
+
+def test_newest_ten_chats_come_first(client, fake):
+    for n in range(12):
+        fake.reply["title"] = f"Chat {n}"
+        ask(client, f"r-{n}")
+    titles = [c["title"] for c in client.get("/v1/chats").json()["chats"]]
+    assert titles == [f"Chat {n}" for n in range(11, 1, -1)]
 
 
 @pytest.mark.parametrize("raw, want", [

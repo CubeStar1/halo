@@ -28,8 +28,8 @@ Halo is a general AI chat app that runs on a Garmin watch. You type on the watch
 - **Type like you mean it.** A full QWERTY keyboard, or bigger keys with three letters each. The model is told to expect typos.
 - **Read real answers.** Bold, lists, headings, `inline code` and code blocks, with smooth touch scrolling.
 - **Hold a conversation.** Reply, tap "Tell me more" or "Shorter", and scroll back through earlier questions.
-- **Use any provider.** OpenAI, Anthropic and Google are ready to go. Switching is one line in a settings file.
-- **Keep your data close.** Chats are plain JSON files on your PC, and your API key never goes on the watch. Questions do go to the model provider you pick.
+- **Use any provider.** OpenAI is ready to go, and the server is built so you can switch to another.
+- **Keep your data close.** Chats are in a small database on your PC, and your API key never goes on the watch. Questions do go to the model provider you pick.
 - **Ask for almost nothing.** The only watch permission is internet access. Halo does not read health or activity data.
 
 <p align="center">
@@ -53,7 +53,8 @@ This gets Halo running in Garmin's simulator, with no watch needed. The build sc
 - [Garmin's Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/), with the Forerunner 265 device files
 - Java, which the SDK's compiler uses
 - [uv](https://docs.astral.sh/uv/), which also installs the right Python
-- An API key from OpenAI, Anthropic or Google
+- [Node.js](https://nodejs.org/), which runs the server locally
+- An API key from OpenAI
 
 **1. Get the code**
 
@@ -126,7 +127,7 @@ Set `MODEL` in `server\.env` and add that provider's key:
 | Anthropic | `anthropic:claude-haiku-5-5` | `ANTHROPIC_API_KEY` |
 | Google | `google:<model name>` | `GOOGLE_API_KEY` |
 
-Restart the server afterwards. The watch app does not change. [Pydantic AI](https://ai.pydantic.dev/) supports more providers; add the matching extra with `uv add`.
+Only OpenAI is installed. For another provider, first follow "Changing provider" in [server/README.md](server/README.md). The watch app does not change.
 
 ## Controls
 
@@ -142,7 +143,7 @@ Restart the server afterwards. The watch app does not change. [Pydantic AI](http
 ## Project layout
 
 ```
-server/   FastAPI server: the API, model calls, chat files and tests
+server/   FastAPI server: the API, model calls, database and tests
 watch/    Connect IQ app in Monkey C, fonts, icons and the build script
 docs/     Watch guide, API reference and design spec
 design/   Original mockups, explorations and fonts
