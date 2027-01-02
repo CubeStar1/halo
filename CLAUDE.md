@@ -16,6 +16,7 @@ A general chat app on the owner's Forerunner 265 that talks to an AI model throu
 - The server runs on Vercel (Python, Mumbai) with a Turso database, since 2027-01-01. It ran on Cloudflare Workers with D1 for a day, but Python went over the free plan's 10 ms of CPU per request. On a PC it uses a SQLite file. Messages keep `user` and `assistant` roles.
 - The address is in `watch/server_url.txt` (git-ignored). Deploy with `npx vercel deploy --prod` in `server/`; pushing to GitHub does not deploy.
 - No Translate for now.
+- No Quick asks. Home has Chats and Length. Answer length is chosen on the watch (short, medium, long), the model suggests follow-up questions, and holding a chat deletes it. (Added 2027-01-01.)
 - Always use `uv` for Python setup and running.
 
 ## Architecture
@@ -29,7 +30,7 @@ Watch app (Monkey C) -> Bluetooth -> Garmin Connect on the phone -> HTTPS -> Fas
 2. Bare watch app: send one fixed question, show the reply as plain text. (Done in the simulator. The owner chose to test on the real watch later.)
 3. Home, Thinking and Answer, with custom fonts. (Done in the simulator.)
 4. Keyboard. (Done in the simulator.)
-5. Quick asks, Chats, Follow up, Phone not connected, Glance. (Done in the simulator.)
+5. Quick asks (since removed by the owner), Chats, Follow up, Phone not connected, Glance. (Done in the simulator.)
 6. Run it on the real watch. (Done on 2026-12-31, through ngrok. Battery use and holding a key for digits have not been checked specifically.)
 
 ## Division of work

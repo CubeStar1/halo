@@ -19,7 +19,7 @@ from . import llm
 from .config import Settings, get_settings
 from .db import open_database
 from .store import Store, Turn
-from .text import clean_markdown, one_line, paginate
+from .text import clean_markdown, one_line, paginate, short_lines
 
 log = logging.getLogger("halo")
 
@@ -32,8 +32,10 @@ class ApiError(Exception):
 class AskBody(BaseModel):
     id: Annotated[str, StringConstraints(min_length=1, max_length=64)]
     chat: str | None = None
-    mode: Literal["explain", "define", "more", "shorter"] | None = None
+    mode: Literal["more", "shorter"] | None = None
     text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+    length: Literal["short", "medium", "long"] = "medium"
+    time: Annotated[str, StringConstraints(max_length=60)] = ""  # the watch's date, time and time zone
     turn: Annotated[int, Field(ge=1)] | None = None  # for more and shorter: the answer they are about
 
 
@@ -53,6 +55,7 @@ def page_of(t: Turn | None, page: int = 1) -> dict:
         "pages": len(pages),
         "turn": t.turn,
         "turns": t.turns,
+        "suggestions": t.suggestions,
     }
 
 
@@ -111,7 +114,7 @@ async def answer(state: State, body: AskBody, turns: int) -> None:
     past = await state.store.history(body.chat, upto, llm.HISTORY) if body.chat else []
     try:
         async with asyncio.timeout(state.settings.model_timeout):
-            reply = await llm.ask(state.agent, prompt, past)
+            reply = await llm.ask(state.agent, prompt, past, body.length, one_line(body.time, 60))
     except TimeoutError:
         raise ApiError(504, "upstream", "That took too long. Try again.")
     text = clean_markdown(reply.body)
@@ -119,7 +122,7 @@ async def answer(state: State, body: AskBody, turns: int) -> None:
         raise ApiError(502, "upstream", "Can't show that answer here")
     q = llm.LABELS.get(body.mode or "") or one_line(reply.q, 120) or one_line(body.text, 120)
     title = one_line(reply.title, 40) or one_line(q, 40)
-    await state.store.finish(body.id, body.chat, title, prompt, q, text)
+    await state.store.finish(body.id, body.chat, title, prompt, q, text, short_lines(reply.suggestions))
 
 
 async def run(state: State, body: AskBody, turns: int) -> None:
@@ -179,3 +182,9 @@ async def get_chat(chat_id: str, state: StateDep, turn: int | None = None, page:
     if not turns:
         raise ApiError(404, "bad_request", "Chat not found")
     return page_of(await state.store.turn(chat_id, turns if turn is None else turn), page)
+
+
+@app.delete("/v1/chats/{chat_id}")
+async def delete_chat(chat_id: str, state: StateDep) -> dict:
+    await state.store.delete(chat_id)  # no error if it is already gone, so the watch can resend
+    return {"deleted": chat_id}

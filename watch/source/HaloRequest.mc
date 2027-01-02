@@ -12,6 +12,8 @@ class HaloRequest {
     private const POLL_MS = 2000;
     private const MAX_POLLS = 15;
 
+    //! Send a DELETE.
+    var deletes as Boolean = false;
     private var _path as String;
     private var _params as Dictionary<Object, Object>?;
     private var _onDone as DoneMethod?;
@@ -44,8 +46,9 @@ class HaloRequest {
     }
 
     private function send(path as String, params as Dictionary<Object, Object>?) as Void {
+        var method = params == null ? Communications.HTTP_REQUEST_METHOD_GET : Communications.HTTP_REQUEST_METHOD_POST;
         Communications.makeWebRequest(ServerUrl.BASE + path, params, {
-            :method => params == null ? Communications.HTTP_REQUEST_METHOD_GET : Communications.HTTP_REQUEST_METHOD_POST,
+            :method => deletes ? Communications.HTTP_REQUEST_METHOD_DELETE : method,
             :headers => {
                 "Authorization" => "Bearer " + Secrets.WATCH_TOKEN,
                 "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON,

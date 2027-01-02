@@ -15,6 +15,14 @@ CREATE TABLE IF NOT EXISTS messages (
   PRIMARY KEY (chat_id, pos)
 );
 
+-- Questions the model suggested after a turn, as a JSON list. Older turns have none.
+CREATE TABLE IF NOT EXISTS suggestions (
+  chat_id TEXT NOT NULL REFERENCES chats (id),
+  turn    INTEGER NOT NULL,
+  items   TEXT NOT NULL,
+  PRIMARY KEY (chat_id, turn)
+);
+
 -- One row per request from the watch. The id is the watch's own request id.
 CREATE TABLE IF NOT EXISTS jobs (
   id      TEXT PRIMARY KEY,

@@ -1,6 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 import Toybox.WatchUi;
 
 //! Colours, fonts and drawing shared by all screens. Positions come from docs/design.md.
@@ -16,6 +17,8 @@ module Ui {
     const ACCENT = 0xD97757;
     const MARKER = 0x7A746A;
     const ON_LIGHT = 0x171614;
+
+    const SPIN_MS = 50; // the shortest the system allows
 
     const CENTER = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
     const LEFT = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
@@ -50,6 +53,19 @@ module Ui {
     function icon(dc as Dc, centerX as Number, centerY as Number, id as ResourceId) as Void {
         var bitmap = resource(id) as BitmapResource;
         dc.drawBitmap(centerX - bitmap.getWidth() / 2, centerY - bitmap.getHeight() / 2, bitmap);
+    }
+
+    //! The logo turning slowly, for waiting. Redraw every SPIN_MS while it shows.
+    function spinner(dc as Dc, centerX as Number, centerY as Number, size as Number) as Void {
+        var logo = resource(Rez.Drawables.Logo) as BitmapType;
+        var half = logo.getWidth() / 2.0;
+        var turn = new Graphics.AffineTransform();
+        turn.translate(centerX.toFloat(), centerY.toFloat());
+        // From the clock, so a slow frame does not slow the turn.
+        turn.rotate(2 * Math.PI * (System.getTimer() % 2400) / 2400);
+        turn.scale(size / (2 * half), size / (2 * half));
+        turn.translate(-half, -half);
+        dc.drawBitmap2(0, 0, logo, { :transform => turn, :filterMode => Graphics.FILTER_MODE_BILINEAR });
     }
 
     function pill(dc as Dc, x as Number, y as Number, w as Number, h as Number, radius as Number,
@@ -101,6 +117,11 @@ module Ui {
             result |= (a + (b - a) * part).toNumber() << shift;
         }
         return result;
+    }
+
+    //! A colour at part of its brightness.
+    function dim(color as Number, light as Float) as Number {
+        return light >= 1 ? color : blend(0, color, light);
     }
 
     //! Cut a string to a width, ending in an ellipsis if it did not fit.

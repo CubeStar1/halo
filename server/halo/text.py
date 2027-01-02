@@ -110,6 +110,12 @@ def one_line(s: str, limit: int) -> str:
     return s if len(s) <= limit else s[: limit - 3].rstrip() + "..."
 
 
+def short_lines(items: list[str], most: int = 3, limit: int = 40) -> list[str]:
+    """Suggested questions. Long ones are dropped, since a question cut short could not be sent."""
+    lines = (one_line(s, limit + 1) for s in items)
+    return list(dict.fromkeys(s for s in lines if 0 < len(s) <= limit))[:most]
+
+
 def paginate(s: str, size: int = PAGE_CHARS) -> list[str]:
     """Split after the last line or sentence that fits, else after a space. Joining the pages gives s back."""
     pages = []

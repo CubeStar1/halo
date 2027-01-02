@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Moving between questions</title>
+<style>
+@font-face{font-family:Newsreader;src:url(../fonts/Newsreader-Regular.ttf)}
+@font-face{font-family:Inter;src:url(../fonts/Inter-Regular.ttf)}
+*{box-sizing:border-box;margin:0}
+body{background:#2a2724;color:#f5f3ee;font:17px/1.45 Inter;padding:40px 24px}
+main{max-width:960px;margin:auto}
+h1{font:400 38px Newsreader}h2{font:400 27px Newsreader;margin-top:14px}
+.top{color:#c4beb4;margin:6px 0 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(416px,100%),1fr));gap:44px 40px}
+figure{text-align:center}canvas{display:block;margin:auto;border-radius:50%;background:#000;touch-action:none;cursor:grab;width:416px;max-width:100%}
+figcaption{max-width:400px;margin:auto}p{color:#c4beb4}
+button{font:inherit;color:#171614;background:#f5f3ee;border:0;border-radius:22px;padding:8px 20px;margin-top:14px;cursor:pointer}
+</style>
+<main><h1>Moving between questions</h1>
+<p class="top">Drag each watch up and down, or use the scroll wheel for UP and DOWN. Runs at the watch's 30 frames a second.<br><button id="replay">Replay demo</button></p>
+<div class="grid" id="grid"></div></main>
+<script>
+// Numbers match watch/source/Scroller.mc and AnswerView.mc.
+const TEXT=[245,243,238],SEC=[196,190,180],MUTED=[163,157,147],FAINT=[143,137,127],SURF=[34,33,33],MARK=[122,116,106],CORAL=[217,119,87];
+const MS=33,TURNS=[
+["How do I boil eggs?","Put the eggs in boiling water. Soft yolks take 6 minutes, jammy ones 8 and hard ones 11. Move them to cold water straight away so they stop cooking and peel easily."],
+["Why add salt?","Salt seasons the egg a little if the shell cracks. It also helps leaking white set faster, which seals the crack. It does not make peeling easier."],
+["Can I reheat them?","Yes. Cover the whole eggs with hot water for about 5 minutes. Never microwave them in the shell, because steam builds up and they can burst."]];
+const col=(c,a=1)=>`rgb(${c.map(v=>Math.round(v*a))})`;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let pages;
+function prepare(){
+  const g=document.createElement('canvas').getContext('2d');g.font='28px Inter';
+  pages=TURNS.map(([q,a])=>{
+    const lines=[];let l='';
+    for(const w of a.split(' ')){const t=l?l+' '+w:w;if(g.measureText(t).width>308){lines.push(l);l=w}else l=t}
+    lines.push(l);
+    const end=112+38*lines.length;
+    return{q,lines,end,reply:Math.max(340,end+37),limit:Math.max(0,end+37-340)}});
+}
+function text(g,s,x,y,size,c,align='left'){g.font=size+'px Inter';g.fillStyle=c;g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y)}
+function arc(g,a,b,c,w=5){g.beginPath();g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.arc(208,208,199,-b*Math.PI/180,-a*Math.PI/180);g.stroke()}
+// fade: dims whole lines near the top edge, to make room for the count.
+function drawPage(g,p,top,lit=1,button=true,fade=0){
+  const at=y=>lit*(1-fade*(1-clamp((y-44)/40,0,1)));
+  if(top>416||top+p.reply<-60)return;
+  g.font='25px Inter';const w=g.measureText(p.q).width+44;
+  g.fillStyle=col(SURF,at(top+75));g.beginPath();g.roundRect(346-w,top+48,w,53,26);g.fill();
+  text(g,p.q,346-w+22,top+75,25,col(TEXT,at(top+75)));
+  p.lines.forEach((l,i)=>text(g,l,56,top+131+38*i,28,col(TEXT,at(top+131+38*i))));
+  if(button)drawReply(g,top+p.reply,lit);
+}
+function drawReply(g,y,lit=1){
+  g.fillStyle=col(SURF,lit);g.beginPath();g.arc(208,y,30,0,7);g.fill();
+  g.strokeStyle=col(TEXT,lit);g.lineWidth=2.6;g.lineCap=g.lineJoin='round';g.beginPath();
+  g.moveTo(203,y-9);g.lineTo(196,y-2);g.lineTo(203,y+5);g.moveTo(196,y-2);g.lineTo(214,y-2);g.quadraticCurveTo(221,y-2,221,y+9);g.stroke();
+}
+function chevron(g,x,y,d,c){g.strokeStyle=c;g.lineWidth=3;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(x-8,y-4*d);g.lineTo(x,y+4*d);g.lineTo(x+8,y-4*d);g.stroke()}
+function bar(g,at,len){if(len<=0)return;const t=len+300;arc(g,160,200,col(SURF));arc(g,160+40*clamp(at,0,len)/t,160+40*(clamp(at,0,len)+300)/t,col(MARK))}
+
+class Base{
+  constructor(){this.reset()}
+  reset(){this.n=0;this.pos=0;this.speed=0;this.target=null;this.down=false;this.anim=null}
+  get page(){return pages[this.n]}
+  get limit(){return this.page.limit}
+  within(p){return clamp(p,0,this.limit)}
+  pull(){return this.pos-this.within(this.pos)}
+  press(y){if(this.anim)return;this.down=true;this.y=y;this.start=this.pos;this.speed=0;this.target=null}
+  move(y,dt=MS){if(!this.down)return;const d=this.y-y;this.y=y;if(d)this.speed=.4*this.speed+.6*d/Math.max(dt,8);else this.speed*=.5;
+    this.pos+=this.pull()*d>0?d*this.give():d;const o=this.pull();if(Math.abs(o)>this.maxPull())this.pos+=Math.sign(o)*this.maxPull()-o}
+  give(){return .45}maxPull(){return 90}
+  near(px){const p=this.pull();return p<0?this.start<=px:p>0?this.start>=this.limit-px:false}
+  release(){if(!this.down)return;this.down=false;if(this.change())return;
+    if(this.pull())this.target=this.within(this.pos);else if(Math.abs(this.speed)>.15)this.speed=clamp(this.speed,-1.5,1.5);else this.speed=0}
+  change(){return false}
+  go(d){const n=this.n+d;return n>=0&&n<pages.length}
+  wheel(d){if(this.anim||this.down)return;if(d>0&&this.pos>=this.limit-1&&this.go(1))this.open(1);else if(d<0&&this.pos<=1&&this.go(-1))this.open(-1);else{this.speed=0;this.target=this.within(this.pos+230*d)}}
+  tick(){
+    if(this.anim){if(++this.anim.f>=this.anim.of){const a=this.anim;this.anim=null;a.done()}return}
+    if(this.down)return;
+    if(this.target!=null){this.pos+=(this.target-this.pos)*.3;if(Math.abs(this.target-this.pos)<.7){this.pos=this.target;this.target=null}}
+    else if(this.speed){this.pos+=this.speed*MS;this.speed*=.88;if(this.pull()){this.pos=this.within(this.pos);this.speed=0}else if(Math.abs(this.speed)<.03)this.speed=0}}
+  ease(){const t=this.anim.f/this.anim.of;return 1-(1-t)**3}
+  frame(g){g.fillStyle='#000';g.fillRect(0,0,416,416);this.draw(g);arc(g,25,34,col(MARK))}
+}
+
+class Now extends Base{
+  change(){const p=this.pull();if(!this.near(2)||Math.abs(p)<45||!this.go(Math.sign(p)))return false;this.open(Math.sign(p));return true}
+  open(d){this.n+=d;this.pos=0;this.speed=0;this.target=null}
+  draw(g){const p=this.near(2)?this.pull():0;
+    if(p<-10&&this.go(-1))text(g,'Previous',208,28,23,col(p<=-45?TEXT:FAINT),'center');
+    else if(this.pos<40)text(g,`${this.n+1} of 3`,208,24-this.pos,23,col(MUTED),'center');
+    drawPage(g,this.page,-this.pos);
+    if(p>10&&this.go(1))text(g,'Next',208,374,23,col(p>=45?TEXT:FAINT),'center');
+    bar(g,this.pos,this.limit)}
+}
+
+// A: every turn in one long scroll.
+class Thread extends Base{
+  reset(){super.reset();this.show=0}
+  get tops(){let y=0;return pages.map(p=>{const t=y;y+=p.end+4;return t})}
+  get limit(){return this.tops.at(-1)+pages.at(-1).limit}
+  wheel(d){this.speed=0;this.target=this.within((this.target??this.pos)+230*d)}
+  tick(){const was=this.pos;super.tick();const moving=this.down||Math.abs(this.pos-was)>1;this.show=clamp(this.show+(moving?.34:-.05),0,1.6)}
+  draw(g){const T=this.tops,a=Math.min(1,this.show);pages.forEach((p,i)=>drawPage(g,p,T[i]-this.pos,1,i==2,this.pos>20?a:0));
+    let n=0;T.forEach((t,i)=>{if(this.pos+160>=t+48)n=i});
+    if(a>0)text(g,`${n+1} of 3`,208,24,23,col(MUTED,a),'center');
+    bar(g,this.pos,this.limit)}
+}
+
+// B: the neighbouring question peeks in, and follows the finger.
+class Peek extends Base{
+  give(){return this.pull()&&this.go(Math.sign(this.pull()))?1:.45}maxPull(){return this.go(Math.sign(this.pull()))?300:60}
+  change(){const p=this.pull(),d=Math.sign(p);if(!this.near(60)||!this.go(d)||(Math.abs(p)<50&&!(this.speed*d>.5&&Math.abs(p)>15)))return false;this.open(d);return true}
+  open(d){const from=Math.abs(this.pull());this.speed=0;this.target=null;
+    this.anim={f:0,of:9,d,from,done:()=>{this.n+=d;this.pos=d>0?0:this.limit}}}
+  draw(g){
+    const d=this.anim?this.anim.d:Math.sign(this.pull());
+    const off=this.anim?this.anim.from+(380-this.anim.from)*this.ease():Math.abs(this.pull());
+    const t=off/380,base=this.within(this.pos);
+    drawPage(g,this.page,-base-d*off,1-.75*t);
+    if(d&&off&&this.go(d)){const p=pages[this.n+d];drawPage(g,p,d>0?380-off:-p.limit-380+off,.35+.65*Math.min(1,t*1.6))}
+    const quiet=Math.max(0,1-off/40);
+    if(this.go(1)&&quiet&&d>=0){const y=385+(this.limit-base);if(y<416){text(g,this.short(g,pages[this.n+1].q,176),208,y-3,23,col(FAINT,quiet),'center');chevron(g,208,y+17,1,col(FAINT,quiet))}}
+    if(this.go(-1)&&quiet&&d<=0&&base<40){chevron(g,208,12-base,-1,col(FAINT,quiet));text(g,this.short(g,pages[this.n-1].q,176),208,31-base,23,col(FAINT,quiet),'center')}
+    if(!this.anim)bar(g,base,this.limit)}
+  short(g,s,w){g.font='23px Inter';if(g.measureText(s).width<=w)return s;while(g.measureText(s+'…').width>w)s=s.slice(0,-1);return s.trim()+'…'}
+}
+
+// C: pulling fills an arc on the rim. Full means let go.
+class Rim extends Base{
+  full(){return 32}
+  change(){const p=this.pull(),d=Math.sign(p);if(!this.near(60)||!this.go(d)||Math.abs(p)<this.full())return false;this.open(d);return true}
+  open(d){const from=this.pull();this.speed=0;this.target=null;this.anim={f:0,of:8,d,from,done:()=>{this.n+=d;this.pos=d>0?0:this.limit}}}
+  draw(g){const a=this.anim,base=this.within(this.pos);
+    if(a){const t=this.ease(),d=a.d;
+      if(t<.5)drawPage(g,this.page,-base-a.from-d*90*t,1-2*t);
+      else{const p=pages[this.n+d];drawPage(g,p,(d>0?0:-p.limit)+d*70*(1-t)*2,2*t-1)}
+      this.glow(g,d,1,1-t);this.dots(g,this.n+d*t);return}
+    drawPage(g,this.page,-this.pos);
+    const p=this.pull(),d=Math.sign(p);if(d&&this.go(d)&&this.near(60))this.glow(g,d,clamp(Math.abs(p)/this.full(),0,1),1);
+    this.dots(g,this.n)}
+  glow(g,d,part,lit){const mid=d>0?270:90,h=42*part;if(h<1)return;
+    const c=part>=1?[255,150,110]:CORAL;arc(g,mid-h,mid+h,col(c,.25*lit),15);arc(g,mid-h,mid+h,col(c,lit*(.5+.5*part)),6)}
+  dots(g,at){for(let i=0;i<3;i++){const a=(180+(i-1)*6)*Math.PI/180,on=Math.max(0,1-Math.abs(i-at));
+    g.fillStyle=col(MARK.map((v,k)=>v*.55+(TEXT[k]-v*.55)*on));g.beginPath();g.arc(208+197*Math.cos(a),208-197*Math.sin(a),3.5+2.5*on,0,7);g.fill()}}
+}
+
+const OPTIONS=[
+[Now,'Now','Pull hard from the very end, then the next question snaps in.'],
+[Thread,'A. One long chat','Every question follows the last in a single scroll. There is no gesture to learn. The count shows only while you scroll.'],
+[Peek,'B. Next question peeks in','The neighbouring question shows at the edge. Pull a little and it follows your finger, then slides into place.'],
+[Rim,'C. Ring on the rim','Pulling fills a glowing arc. When it is full, let go and the next question fades up. Dots on the left show where you are.']];
+// The demo: finger down at y0, moved to y1, over some frames.
+const DEMO=[[18],[300,150,8],[24],[320,190,9],[34],[300,150,8],[22],[320,190,9],[34],[120,250,9],[34]];
+function script(){const out=[];for(const s of DEMO){if(s.length==1){for(let i=0;i<s[0];i++)out.push(null);continue}
+  const[a,b,n]=s;for(let i=0;i<=n;i++)out.push([a+(b-a)*i/n,i]);out.push('up')}return out}
+function play(w,step){if(Array.isArray(step)){step[1]==0?w.press(step[0]):w.move(step[0])}else if(step=='up')w.release()}
+function finger(g,step){if(Array.isArray(step)){g.fillStyle='rgba(255,255,255,.28)';g.beginPath();g.arc(270,step[0],24,0,7);g.fill()}}
+
+Promise.all([document.fonts.load('28px Inter'),document.fonts.load('28px Newsreader')]).then(()=>{
+  prepare();const S=script();
+  if(location.hash=='#sheet'){ // every second frame of the demo, for making turns.gif
+    const C=10,W=640,H=720,n=Math.ceil(S.length/2);document.body.style.padding=0;document.body.innerHTML='';
+    const c=document.createElement('canvas');c.width=C*W;c.height=Math.ceil(n/C)*H;c.style='width:auto;max-width:none;border-radius:0;margin:0';document.body.append(c);
+    const g=c.getContext('2d'),one=document.createElement('canvas');one.width=one.height=416;const o=one.getContext('2d');
+    g.fillStyle='#2a2724';g.fillRect(0,0,c.width,c.height);
+    const ws=OPTIONS.map(([K])=>new K);
+    S.forEach((s,f)=>ws.forEach((w,k)=>{play(w,s);w.tick();if(f%2)return;
+      const i=f/2,x=(i%C)*W+20+(k%2)*310,y=Math.floor(i/C)*H+14+(k>>1)*355;
+      w.frame(o);finger(o,s);g.save();g.beginPath();g.arc(x+145,y+145,145,0,7);g.clip();g.drawImage(one,x,y,290,290);g.restore();
+      g.font='24px Newsreader';g.fillStyle='#f5f3ee';g.textAlign='center';g.fillText(OPTIONS[k][1],x+145,y+322)}));
+    document.title=n;return}
+  const live=OPTIONS.map(([K,name,about])=>{
+    const f=document.createElement('figure'),c=document.createElement('canvas');c.width=c.height=832;
+    const h=document.createElement('h2'),p=document.createElement('p'),cap=document.createElement('figcaption');h.textContent=name;p.textContent=about;cap.append(h,p);f.append(c,cap);grid.append(f);
+    const g=c.getContext('2d');g.scale(2,2);const w=new K,o={w,g,auto:0};let last=0;
+    const y=e=>(e.clientY-c.getBoundingClientRect().top)*416/c.clientHeight;
+    c.onpointerdown=e=>{if(o.auto!=null){w.down=false;o.auto=null}c.setPointerCapture(e.pointerId);last=e.timeStamp;w.press(y(e))};
+    c.onpointermove=e=>{if(w.down&&o.auto==null){w.move(y(e),e.timeStamp-last);last=e.timeStamp}};
+    c.onpointerup=c.onpointercancel=()=>{if(o.auto==null)w.release()};
+    let quiet=0;c.onwheel=e=>{e.preventDefault();if(e.timeStamp-quiet<280)return;quiet=e.timeStamp;if(o.auto!=null){w.down=false;o.auto=null}w.wheel(Math.sign(e.deltaY))};
+    return o});
+  replay.onclick=()=>live.forEach(o=>{o.w.reset();o.auto=0});
+  setInterval(()=>live.forEach(o=>{let s=null;if(o.auto!=null){if(o.auto>=S.length){o.auto=0;o.w.reset()}s=S[o.auto++];play(o.w,s)}o.w.tick();o.w.frame(o.g);finger(o.g,s)}),MS);
+});
+</script></html>

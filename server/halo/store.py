@@ -1,5 +1,6 @@
 """Chats and requests in the database. The tables are in schema.sql."""
 
+import json
 import secrets
 import time
 from typing import Any, Literal
@@ -25,6 +26,7 @@ class Turn(BaseModel):
     reply: str
     turn: int
     turns: int
+    suggestions: list[str]
 
 
 class Job(BaseModel):
@@ -55,15 +57,17 @@ class Store:
         rows = await self._rows(
             """
             SELECT c.id AS chat, c.title, u.question, a.content AS reply, a.pos / 2 AS turn,
-                   (SELECT COUNT(*) / 2 FROM messages WHERE chat_id = c.id) AS turns
+                   (SELECT COUNT(*) / 2 FROM messages WHERE chat_id = c.id) AS turns,
+                   COALESCE(s.items, '[]') AS suggestions
             FROM chats c
             JOIN messages u ON u.chat_id = c.id AND u.pos = 2 * ?2 - 1
             JOIN messages a ON a.chat_id = c.id AND a.pos = 2 * ?2
+            LEFT JOIN suggestions s ON s.chat_id = c.id AND s.turn = ?2
             WHERE c.id = ?1
             """,
             chat_id, turn,
         )
-        return Turn(**rows[0]) if rows else None
+        return Turn(**{**rows[0], "suggestions": json.loads(rows[0]["suggestions"])}) if rows else None
 
     async def history(self, chat_id: str, upto: int, limit: int) -> list[Message]:
         """The last `limit` messages of the chat, ending with turn `upto`."""
@@ -108,7 +112,8 @@ class Store:
         )
 
     async def finish(
-        self, job_id: str, chat_id: str | None, title: str, prompt: str, question: str, reply: str
+        self, job_id: str, chat_id: str | None, title: str, prompt: str, question: str, reply: str,
+        suggestions: list[str],
     ) -> None:
         """Save the turn and mark the job done, all or nothing. The title is only for a new chat."""
         chat_id = chat_id or secrets.token_hex(4)
@@ -125,8 +130,20 @@ class Store:
             (add.format("'user', ?2, ?3"), (chat_id, prompt, question)),
             (add.format("'assistant', ?2, NULL"), (chat_id, reply)),
             (
+                "INSERT INTO suggestions (chat_id, turn, items) "
+                "SELECT ?1, MAX(pos) / 2, ?2 FROM messages WHERE chat_id = ?1",
+                (chat_id, json.dumps(suggestions)),
+            ),
+            (
                 "UPDATE jobs SET state = 'done', chat_id = ?1, "
                 "turn = (SELECT MAX(pos) / 2 FROM messages WHERE chat_id = ?1) WHERE id = ?2",
                 (chat_id, job_id),
             ),
+        ])
+
+    async def delete(self, chat_id: str) -> None:
+        await self._db.batch([
+            ("DELETE FROM suggestions WHERE chat_id = ?", (chat_id,)),
+            ("DELETE FROM messages WHERE chat_id = ?", (chat_id,)),
+            ("DELETE FROM chats WHERE id = ?", (chat_id,)),
         ])

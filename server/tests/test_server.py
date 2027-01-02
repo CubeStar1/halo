@@ -15,7 +15,7 @@ from halo.db import SCHEMA, Sqlite, Turso, TursoError
 from halo.llm import make_agent
 from halo.main import State, app, get_state
 from halo.store import STALE, Store
-from halo.text import clean, clean_markdown, paginate
+from halo.text import clean, clean_markdown, paginate, short_lines
 
 AUTH = {"Authorization": "Bearer secret"}
 
@@ -59,7 +59,8 @@ class Fake:
 
     def __init__(self):
         self.calls, self.delay, self.error = [], 0.0, None
-        self.reply = {"q": "Why is the sky blue?", "title": "Blue sky", "body": "Air scatters blue light."}
+        self.reply = {"q": "Why is the sky blue?", "title": "Blue sky", "body": "Air scatters blue light.",
+                      "suggestions": ["Why red at sunset?", "Is space **black**?"]}
 
     async def __call__(self, messages, info):
         self.calls.append(messages)
@@ -107,7 +108,8 @@ def test_ask_saves_a_chat_that_survives_a_restart(client, fake, db):
     assert r.status_code == 200
     got = r.json()
     assert got == {"chat": got["chat"], "title": "Blue sky", "q": "Why is the sky blue?",
-                   "body": "Air scatters blue light.", "page": 1, "pages": 1, "turn": 1, "turns": 1}
+                   "body": "Air scatters blue light.", "page": 1, "pages": 1, "turn": 1, "turns": 1,
+                   "suggestions": ["Why red at sunset?", "Is space black?"]}
     with start(fake, db) as again:
         assert again.get("/v1/chats").json() == {"chats": [{"id": got["chat"], "title": "Blue sky"}]}
         assert again.get(f"/v1/chats/{got['chat']}").json() == got
@@ -153,7 +155,7 @@ def test_follow_up_sends_history(client, fake, db):
 
 def test_earlier_turns(client, fake):
     chat = ask(client).json()["chat"]
-    fake.reply = {"q": "And at sunset?", "title": "x", "body": "It turns red."}
+    fake.reply = {"q": "And at sunset?", "title": "x", "body": "It turns red.", "suggestions": []}
     second = ask(client, "r-2", chat=chat, text="sunset").json()
     assert (second["turn"], second["turns"]) == (2, 2)
     assert client.get(f"/v1/chats/{chat}").json() == second
@@ -169,6 +171,8 @@ def test_earlier_turns(client, fake):
 @pytest.mark.parametrize("body", [
     {}, {"id": "a"}, {"id": "a", "text": "  "}, {"id": "a", "mode": "more"},
     {"id": "a", "text": "x", "chat": "../../x"}, {"id": "a", "text": "x", "mode": "translate"},
+    {"id": "a", "text": "x", "length": "huge"},
+    {"id": "a", "text": "x", "time": "x" * 61},
     {"id": "a", "text": "x" * 501},
 ])
 def test_bad_requests_never_reach_the_model(client, fake, body):
@@ -229,6 +233,41 @@ def test_newest_ten_chats_come_first(client, fake):
         ask(client, f"r-{n}")
     titles = [c["title"] for c in client.get("/v1/chats").json()["chats"]]
     assert titles == [f"Chat {n}" for n in range(11, 1, -1)]
+
+
+def test_length_reaches_the_model(client, fake):
+    ask(client)
+    ask(client, "r-2", length="long")
+    assert ["about 40 words" in str(fake.calls[0]), "100 to 140 words" in str(fake.calls[1])] == [True, True]
+
+
+def test_time_reaches_the_model(client, fake):
+    ask(client, time="Sat 2 Jan 2027, 14:05, UTC+05:30")
+    ask(client, "r-2")
+    assert ["It is now Sat 2 Jan 2027, 14:05, UTC+05:30" in str(c) for c in fake.calls] == [True, False]
+
+
+def test_delete_chat(client, fake, db):
+    gone, kept = ask(client).json()["chat"], ask(client, "r-2").json()["chat"]
+    for _ in range(2):  # a resend is fine
+        r = client.delete(f"/v1/chats/{gone}")
+        assert (r.status_code, r.json()) == (200, {"deleted": gone})
+    assert [c["id"] for c in client.get("/v1/chats").json()["chats"]] == [kept]
+    assert client.get(f"/v1/chats/{gone}").status_code == 404
+    assert client.get(f"/v1/chats/{kept}").json()["suggestions"]
+    for table in ("messages", "suggestions"):
+        assert query(db, f"SELECT DISTINCT chat_id FROM {table}") == [(kept,)]
+    assert client.delete(f"/v1/chats/{kept}", headers={"Authorization": "no"}).status_code == 401
+
+
+def test_chat_from_before_suggestions(client, db):
+    chat = ask(client).json()["chat"]
+    query(db, "DELETE FROM suggestions")
+    assert client.get(f"/v1/chats/{chat}").json()["suggestions"] == []
+
+
+def test_short_lines():
+    assert short_lines(["a?", "\U0001f600", "x" * 41, "a?", "b\nc", "d", "e"]) == ["a?", "b c", "d"]
 
 
 def test_failed_batch_changes_nothing(db):

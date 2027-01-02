@@ -13,7 +13,7 @@ class KeyboardView extends WatchUi.View {
     private const BUBBLE_MS = 400;
     private const MAX_LENGTH = 200;
 
-    var text as String = "";
+    var text as String;
     private var _full as Boolean;
     private var _digits as Boolean = false;
     private var _rows as KeyRows;
@@ -25,8 +25,9 @@ class KeyboardView extends WatchUi.View {
     private var _cycle as Number = 0;
     private var _timer as Timer.Timer = new Timer.Timer();
 
-    function initialize() {
+    function initialize(text_ as String) {
         View.initialize();
+        text = text_;
         _full = (Application.Storage.getValue("multiTap") as Boolean?) != true;
         _rows = _full ? Keys.qwerty() : Keys.multiTap();
     }
@@ -247,12 +248,10 @@ class KeyboardView extends WatchUi.View {
 
 class KeyboardDelegate extends WatchUi.BehaviorDelegate {
     private var _view as KeyboardView;
-    private var _mode as String?;
 
-    function initialize(view as KeyboardView, mode as String?) {
+    function initialize(view as KeyboardView) {
         BehaviorDelegate.initialize();
         _view = view;
-        _mode = mode;
     }
 
     private function press(key as Key) as Void {
@@ -265,7 +264,7 @@ class KeyboardDelegate extends WatchUi.BehaviorDelegate {
 
     private function send() as Void {
         if (_view.hasText()) {
-            Nav.ask(_view.text, _mode);
+            Nav.askTyped(_view.text);
         }
     }
 
@@ -312,12 +311,7 @@ class KeyboardDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
-        if (_view.leave()) {
-            return true;
-        }
-        if (_mode != null) {
-            Nav.quickAsks(WatchUi.SLIDE_RIGHT);
-        } else {
+        if (!_view.leave()) {
             Nav.back();
         }
         return true;

@@ -44,10 +44,12 @@ class ErrorView extends WatchUi.View {
 
 class ErrorDelegate extends WatchUi.BehaviorDelegate {
     private var _retry as Method() as Void;
+    private var _back as Method() as Void;
 
-    function initialize(retry as Method() as Void) {
+    function initialize(retry as Method() as Void, back as Method() as Void) {
         BehaviorDelegate.initialize();
         _retry = retry;
+        _back = back;
     }
 
     function onKey(event as KeyEvent) as Boolean {
@@ -66,7 +68,7 @@ class ErrorDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
-        Nav.back();
+        _back.invoke();
         return true;
     }
 }

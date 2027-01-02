@@ -27,7 +27,8 @@ Halo is a general AI chat app that runs on a Garmin watch. You type on the watch
 
 - **Type like you mean it.** A full QWERTY keyboard, or bigger keys with three letters each. The model is told to expect typos.
 - **Read real answers.** Bold, lists, headings, `inline code` and code blocks, with smooth touch scrolling.
-- **Hold a conversation.** Reply, tap "Tell me more" or "Shorter", and scroll back through earlier questions.
+- **Hold a conversation.** Reply, tap a question the model suggests, or "Tell me more" or "Shorter", and scroll back through earlier questions.
+- **Choose the length.** Short, medium or long answers, set from the home screen.
 - **Use any provider.** OpenAI, Anthropic and Google are ready to go. Switching is one line in a settings file.
 - **Keep your data close.** Chats are in a small database in your own Turso account, and your API key never goes on the watch. Questions do go to the model provider you pick.
 - **Ask for almost nothing.** The only watch permission is internet access. Halo does not read health or activity data.
@@ -129,9 +130,9 @@ Restart the server afterwards. The watch app does not change. [Pydantic AI](http
 | | Touch | Buttons |
 |---|---|---|
 | Scroll | Drag or flick | UP and DOWN |
-| Previous or next question | Pull past the top or bottom | UP at the top, DOWN at the end |
 | Choose | Tap | START |
 | Follow up on an answer | Tap the reply button | START |
+| Delete a chat | Hold it in the Chats list | Hold UP |
 | Go back | Swipe right | BACK |
 | Punctuation | Tap space again: `. , ? ! ' -` | |
 

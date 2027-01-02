@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy", "pillow"]
 # ///
-"""Draw the logo, the app icon and the Thinking ring: uv run tools/make_art.py"""
+"""Draw the logo and the app icon: uv run tools/make_art.py"""
 
 from pathlib import Path
 
@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "watch/resources"
 
 # Colours along the light, from the bright end (0) to the faint end (1).
-CORAL = [(0, "FFE3CF"), (0.08, "FF9A6B"), (0.45, "D9573A"), (0.8, "6B1E14"), (1, "240806")]
 SUNRISE = [(0, "FFF0C2"), (0.1, "FFB457"), (0.38, "F2684A"), (0.68, "B8327A"), (1, "2A0A3C")]
 
 
@@ -63,20 +62,11 @@ def logo(size: int) -> Image.Image:
     return image(out).resize((size, size), Image.Resampling.LANCZOS)
 
 
-def loader(size: int = 416, radius: float = 182) -> Image.Image:
-    """The Thinking ring with its bright end at the top. The watch turns the whole image."""
-    center = size / 2
-    r, a = polar(size, center, center)
-    along = (-a % 360) / 360
-    fade = np.clip(1 - along / 0.93, 0, 1) ** 0.75
-    line = np.clip(1.4 + 3 * fade - np.abs(r - radius) + 0.5, 0, 1) * fade**0.8
-    out = ramp(along, CORAL) * line[..., None]
-    out = np.maximum(out, ramp(np.array(0.0), CORAL) * disc(size, center, center - radius, 4.4))
-    out = bloom(out, (3, 0.5), (9, 0.9), (22, 0.9))
-    d = r - radius
-    rims = 0.42 * np.where(d < 0, np.exp(-np.abs(d + 17) / 5), 0) + 0.3 * np.exp(-np.abs(d - 17) / 3)
-    out += ramp(np.array(0.8), CORAL) * rims[..., None]
-    return image(out * (r < center)[..., None])
+def clear(pixels: Image.Image) -> Image.Image:
+    """Turn brightness into opacity, so the glow sits on any dark colour without a black box."""
+    rgb = np.asarray(pixels, float)
+    alpha = rgb.max(-1, keepdims=True)
+    return image(np.concatenate([rgb / np.maximum(alpha, 1) * 255, alpha], -1))
 
 
 def icon(size: int = 60) -> Image.Image:
@@ -88,10 +78,7 @@ def icon(size: int = 60) -> Image.Image:
 
 
 (OUT / "art").mkdir(exist_ok=True)
-logo(66).save(OUT / "art/logo.png", optimize=True)
-loader().save(OUT / "art/loader.png", optimize=True)
+clear(logo(66)).save(OUT / "art/logo.png", optimize=True)
 icon().save(OUT / "launcher_icon.png", optimize=True)
-# Brightness as opacity, so the README graphics can put it on any dark colour.
-large = np.asarray(logo(400), float)
-alpha = large.max(-1, keepdims=True)
-image(np.concatenate([large / np.maximum(alpha, 1) * 255, alpha], -1)).save(ROOT / "docs/images/src/logo.png", optimize=True)
+# For the README graphics.
+clear(logo(400)).save(ROOT / "docs/images/src/logo.png", optimize=True)

@@ -54,6 +54,15 @@ class Scroller {
         animate();
     }
 
+    //! Move everything along, without stopping a drag or glide, after content was added above.
+    function shift(by as Number) as Void {
+        position += by;
+        dragStart += by;
+        if (_target != null) {
+            _target = (_target as Float) + by;
+        }
+    }
+
     //! How far it is pulled past an end: negative at the top, positive at the bottom, else 0.
     function pull() as Float {
         return position - within(position);

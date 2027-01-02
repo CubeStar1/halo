@@ -13,7 +13,7 @@ HISTORY = 12  # messages, so 6 questions and answers
 INSTRUCTIONS = """\
 You answer questions on a small round smartwatch screen.
 
-- Answer directly in about 40 words unless asked for more detail. No preamble or follow-up offers.
+- Answer directly. No preamble or follow-up offers.
 - Simple answers are plain sentences. Use markdown only where it helps: `code` and fenced code blocks \
 for code and commands, **bold** for the few words that matter most, numbered lists for steps, and short \
 bullets or headings for comparisons and options. No tables, links, italics or emoji.
@@ -22,11 +22,15 @@ bullets or headings for comparisons and options. No tables, links, italics or em
 - Questions are typed on a tiny keyboard, so expect terse, misspelled input and infer the meaning. \
 Letters are often one key off on a QWERTY layout. \
 If it is truly ambiguous, answer the likeliest reading.
-- You have no live data. If the answer depends on it, say so briefly."""
+- You have no live data beyond the date and time given here. If the answer depends on it, say so briefly."""
+
+LENGTHS = {  # the lengths the watch can choose
+    "short": "Answer in about 20 words",
+    "medium": "Answer in about 40 words",
+    "long": "The user wants a detailed answer. Write 100 to 140 words, adding reasons, tips or examples",
+}
 
 MODES = {
-    "explain": "Explain this simply, for someone new to it: {text}",
-    "define": "Define this word or phrase, with a short example: {text}",
     "more": "Tell me more about your last answer. Use up to 150 words.",
     "shorter": "Give your last answer again in 15 words or fewer.",
 }
@@ -37,10 +41,14 @@ class Reply(BaseModel):
     q: str = Field(description="The user's question with spelling and grammar fixed, meaning unchanged")
     title: str = Field(description="A name for this chat, at most 40 characters")
     body: str = Field(description="The answer shown on the watch")
+    suggestions: list[str] = Field(
+        description="Three different questions the user is likely to ask next, in their words. "
+        "Each must make sense in this chat and be at most 20 characters, such as 'How long for soft?'"
+    )
 
 
 def build_prompt(mode: str | None, text: str) -> str:
-    return MODES[mode].format(text=text) if mode else text
+    return MODES[mode] if mode else text
 
 
 def make_agent(model: Model | str) -> Agent[None, Reply]:
@@ -52,11 +60,14 @@ def make_agent(model: Model | str) -> Agent[None, Reply]:
     )
 
 
-async def ask(agent: Agent[None, Reply], prompt: str, past: list[Message]) -> Reply:
+async def ask(agent: Agent[None, Reply], prompt: str, past: list[Message], length: str, time: str = "") -> Reply:
     history: list[ModelMessage] = []
     for m in past:
         if m.role == "user":
             history.append(ModelRequest(parts=[UserPromptPart(content=m.content)]))
         else:
             history.append(ModelResponse(parts=[TextPart(content=m.content)]))
-    return (await agent.run(prompt, message_history=history)).output
+    extra = f"{LENGTHS[length]}, unless the question asks for another length."
+    if time:
+        extra += f" It is now {time} where the user is."
+    return (await agent.run(prompt, message_history=history, instructions=extra)).output

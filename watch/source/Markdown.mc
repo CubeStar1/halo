@@ -292,29 +292,31 @@ module Markdown {
         return n;
     }
 
-    //! Draw a line whose box starts at y.
-    function draw(dc as Dc, line as RichLine, left as Number, y as Number) as Void {
+    //! Draw a line whose box starts at y, at a brightness from 0 to 1.
+    function draw(dc as Dc, line as RichLine, left as Number, y as Number, light as Float) as Void {
+        var color = Ui.dim(Ui.TEXT, light);
+        var muted = Ui.dim(Ui.MUTED, light);
         var middle = y + line.height / 2;
         if (line.code != null) {
-            Ui.text(dc, left + 2, middle, Rez.Fonts.Mono22, Ui.TEXT, line.code as String, Ui.LEFT);
+            Ui.text(dc, left + 2, middle, Rez.Fonts.Mono22, color, line.code as String, Ui.LEFT);
             return;
         }
         if (line.marker != null) {
             if ((line.marker as String).equals("-")) {
-                dc.setColor(Ui.MUTED, Graphics.COLOR_TRANSPARENT);
+                dc.setColor(muted, Graphics.COLOR_TRANSPARENT);
                 dc.fillCircle(left + 7, middle + 1, 4);
             } else {
-                Ui.text(dc, left, middle, Rez.Fonts.Regular28, Ui.MUTED, line.marker as String, Ui.LEFT);
+                Ui.text(dc, left, middle, Rez.Fonts.Regular28, muted, line.marker as String, Ui.LEFT);
             }
         }
         for (var i = 0; i < line.runs.size(); i++) {
             var run = line.runs[i];
             var x = left + line.indent + run.x;
             if (run.style == Run.CODE) {
-                Ui.pill(dc, x, middle - 16, run.width, 32, 8, Ui.SURFACE);
+                Ui.pill(dc, x, middle - 16, run.width, 32, 8, Ui.dim(Ui.SURFACE, light));
                 x += 4;
             }
-            dc.setColor(Ui.TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(color, Graphics.COLOR_TRANSPARENT);
             dc.drawText(x, middle, run.font(), run.text, Ui.LEFT as TextJustification);
         }
     }

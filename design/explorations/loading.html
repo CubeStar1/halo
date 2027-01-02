@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Thinking and opening</title>
+<style>
+@font-face{font-family:Newsreader;src:url(../fonts/Newsreader-Regular.ttf)}
+@font-face{font-family:Inter;src:url(../fonts/Inter-Regular.ttf)}
+@font-face{font-family:Inter;font-weight:500;src:url(../fonts/Inter-Medium.ttf)}
+*{box-sizing:border-box;margin:0}body{background:#2a2724;color:#f5f3ee;font:17px/1.45 Inter;padding:40px 24px}
+main{max-width:1320px;margin:auto}h1{font:400 38px Newsreader;margin:0 0 24px}section+section{margin-top:56px}
+h2{font:400 25px Newsreader;margin-top:14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:36px 28px}
+figure{text-align:center}canvas{display:block;margin:auto;width:290px;height:290px;border-radius:50%}p{color:#c4beb4;max-width:300px;margin:auto}
+</style>
+<main id="main"></main>
+<script>
+const TEXT=[245,243,238],SEC=[196,190,180],MUTED=[163,157,147],FAINT=[143,137,127],SURF=[34,33,33],PRESS=[61,58,57],MARK=[122,116,106];
+const LOOP=5.6,STEP=.05; // the watch draws at most every 50 ms here
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const col=(c,a=1)=>`rgb(${c.map(v=>Math.round(v*a))})`,ease=t=>1-(1-clamp(t))**3;
+const logo=new Image,ring=new Image;
+const SOFT=["Put the eggs in boiling","water. Soft yolks take 6","minutes, jammy ones 8","and hard ones 11."],SALT=["Salt seasons the egg a","little if the shell cracks.","It also helps leaking","white set faster, which","seals the crack. It does","not make peeling easier."];
+function text(g,s,x,y,size,c,al='center',w=400,f='Inter'){g.font=`${w} ${size}px ${f}`;g.fillStyle=c;g.textAlign=al;g.textBaseline='middle';g.fillText(s,x,y)}
+function pill(g,x,y,w,h,r,c){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function marker(g){g.beginPath();g.strokeStyle=col(MARK);g.lineWidth=5;g.lineCap='round';g.arc(208,208,199,-34*Math.PI/180,-25*Math.PI/180);g.stroke()}
+function turn(g,img,x,y,size,a){g.save();g.translate(x,y);g.rotate(a);g.drawImage(img,-size/2,-size/2,size,size);g.restore()}
+function bubble(g,s,y){g.font='25px Inter';const w=g.measureText(s).width+44;pill(g,346-w,y+48,w,53,26,col(SURF));text(g,s,368-w,y+75,25,col(TEXT),'left')}
+function lines(g,ls,y,age=9){ls.forEach((l,i)=>{const a=clamp((age-i*.06)/.25);if(a>0)text(g,l,56,y+131+38*i,28,col(TEXT,a),'left')})}
+function reply(g,y,a=1){if(a<=0)return;g.fillStyle=col(SURF,a);g.beginPath();g.arc(208,y,30,0,7);g.fill();g.strokeStyle=col(TEXT,a);g.lineWidth=2.6;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(203,y-9);g.lineTo(196,y-2);g.lineTo(203,y+5);g.moveTo(196,y-2);g.lineTo(214,y-2);g.quadraticCurveTo(221,y-2,221,y+9);g.stroke()}
+function ringScreen(g,t,s){turn(g,ring,208,208,416,2*Math.PI*t/1.6);text(g,s,208,208,38,col(TEXT),'center',500)}
+
+// The loaders. y is the middle of the answer's first line.
+const LOADERS={
+  logo(g,t,y,a=1){g.globalAlpha=a;turn(g,logo,80,y+6,52,2*Math.PI*t/2.4);g.globalAlpha=1},
+  word(g,t,y,a=1){const s='Thinking';g.font='28px Inter';let x=56;const at=(t%1.5)/1.5*(s.length+6)-3;
+    [...s].forEach((c,i)=>{g.font='28px Inter';const w=g.measureText(s.slice(0,i+1)).width-g.measureText(s.slice(0,i)).width;text(g,c,x,y,28,col(mix([105,101,95],TEXT,clamp(1-Math.abs(i-at)/2.6)),a),'left');x+=w})},
+  bars(g,t,y,a=1){[280,300,190].forEach((w,i)=>{const p=.5+.5*Math.sin(2*Math.PI*(t/1.5-i*.16));pill(g,56,y-9+38*i,w,18,9,col(mix([30,29,28],[74,70,67],p),a))})}};
+
+// Thinking: sent at 0.7 s, answered at 3.3 s.
+const SENT=.7,DONE=3.3;
+function before(g,y){bubble(g,'How do I boil eggs?',y);lines(g,SOFT,y);}
+const thinkNow=(g,t)=>{
+  if(t<SENT){before(g,0);reply(g,340);marker(g)}
+  else if(t<DONE)ringScreen(g,t-SENT,'Thinking');
+  else{const x=416*(1-ease((t-DONE)/.3));g.save();g.translate(x,0);bubble(g,'Why add salt?',0);lines(g,SALT,0);g.restore();marker(g)}};
+const think=kind=>(g,t)=>{
+  const move=t<SENT?0:ease((t-SENT)/.45),y=-268*move; // the next turn starts 268 px down
+  before(g,y);if(t<SENT)reply(g,340);
+  if(t>=SENT){bubble(g,t<DONE?'why add slat':'Why add salt?',268+y);
+    if(t<DONE)LOADERS[kind](g,t-SENT,268+y+131,clamp((t-SENT-.2)/.3));else lines(g,SALT,0,t-DONE)}
+  marker(g)};
+
+// Opening: once on a quick connection (0.3 s), once on a slow one (1.7 s).
+function phase(t){return t<2.4?{u:t-.6,wait:.3,slow:false}:{u:t-2.4-.5,wait:1.7,slow:true}}
+function list(g,pressed,extra){text(g,'Chats',208,107,38,col(TEXT),'center',400,'Newsreader');pill(g,36,154,344,84,42,col(pressed?PRESS:SURF));
+  text(g,'Boiling eggs',208,196,30,col(TEXT),'center',500);text(g,'Trip to Hampi',208,279,28,col(SEC));text(g,'Python sorting',208,344,25,col(FAINT));extra&&extra();marker(g)}
+function chat(g,x,age=9){g.save();g.translate(x,0);bubble(g,'Why add salt?',0);lines(g,SALT,0,age);g.restore();marker(g)}
+const slide=u=>416*(1-ease(u/.3));
+const openNow=(g,t)=>{const{u,wait}=phase(t);if(u<0)list(g);else if(u<wait)ringScreen(g,u,'Opening');else chat(g,slide(u-wait))};
+const openList=(g,t)=>{const{u,wait}=phase(t);if(u<wait)list(g,u>=0&&u<.2,()=>{if(u>.5){g.globalAlpha=clamp((u-.5)/.2);turn(g,logo,342,196,44,2*Math.PI*u/2.4);g.globalAlpha=1}});else chat(g,slide(u-wait))};
+const openNow2=(g,t)=>{const{u,wait}=phase(t);if(u<0){list(g);return}
+  g.save();g.translate(slide(u),0);if(u<wait){text(g,'Boiling eggs',208,70,35,col(TEXT),'center',400,'Newsreader');if(u>.3)LOADERS.bars(g,u,131,clamp((u-.3)/.2))}else{bubble(g,'Why add salt?',0);lines(g,SALT,0,u-wait)}g.restore();marker(g)};
+
+const ROWS=[['Thinking',[
+ ['Now','A full-screen ring, then a new screen slides in.',thinkNow],
+ ['A. Turning logo','The small Halo logo turns where the answer will go.',think('logo')],
+ ['B. Shining word','A soft light passes over "Thinking". The quietest one.',think('word')],
+ ['C. Soft lines','Grey lines pulse in the shape of the coming answer.',think('bars')]]],
+['Opening a chat',[
+ ['Now','The ring flashes up, even for a quick load.',openNow],
+ ['1. Stay in the list','The chat slides in when ready. The logo shows only after half a second.',openList],
+ ['2. Open at once','The chat slides in straight away with its title, and the text fades in.',openNow2]]]];
+const label=t=>phase(t).slow?'Slow connection':'Quick connection';
+function frame(g,draw,t){g.fillStyle='#000';g.fillRect(0,0,416,416);draw(g,t)}
+const ready=i=>new Promise(r=>{i.onload=i.onerror=r});const both=[ready(logo),ready(ring)];logo.src='../../watch/resources/art/logo.png';ring.src='ring.png';
+Promise.all([...both,document.fonts.load('28px Inter'),document.fonts.load('500 28px Inter'),document.fonts.load('28px Newsreader')]).then(()=>{
+  if(location.hash=='#sheet'){const C=5,W=1240,H=740,N=70;document.body.style.padding=0;main.remove();
+    const c=document.createElement('canvas');c.width=C*W;c.height=N/C*H;c.style=`width:${c.width}px;height:${c.height}px;border-radius:0;margin:0`;document.body.append(c);
+    const g=c.getContext('2d'),one=document.createElement('canvas');one.width=one.height=416;const o=one.getContext('2d');g.fillStyle='#2a2724';g.fillRect(0,0,c.width,c.height);
+    for(let n=0;n<N;n++){const t=n*.08,X=n%C*W,Y=Math.floor(n/C)*H;ROWS.forEach(([h,os],r)=>os.forEach(([name,,draw],k)=>{
+      const x=X+16+k*306+(r?153:0),y=Y+14+r*362;frame(o,draw,t);g.save();g.beginPath();g.arc(x+145,y+145,145,0,7);g.clip();g.drawImage(one,x,y,290,290);g.restore();
+      text(g,(r?'Opening: ':'Thinking: ')+name,x+145,y+316,22,'#f5f3ee','center',400,'Newsreader')}));
+      text(g,label(t),X+620,Y+H-20,18,col(SEC))}return}
+  const live=[];
+  for(const[h,os]of ROWS){const s=document.createElement('section'),t=document.createElement('h1'),d=document.createElement('div');t.textContent=h;d.className='grid';s.append(t,d);main.append(s);
+    if(h!='Thinking'){const p=document.createElement('p');p.style='max-width:none;margin:-16px 0 24px';t.after(p);live.push(['label',p])}
+    for(const[n,about,draw]of os){const f=document.createElement('figure'),c=document.createElement('canvas'),a=document.createElement('h2'),p=document.createElement('p');c.width=c.height=832;a.textContent=n;p.textContent=about;f.append(c,a,p);d.append(f);const g=c.getContext('2d');g.scale(2,2);live.push([g,draw])}}
+  const t0=performance.now();setInterval(()=>{const t=(performance.now()-t0)/1000%LOOP;live.forEach(([g,d])=>g=='label'?d.textContent='Playing now: '+label(t).toLowerCase():frame(g,d,t))},STEP*1000)});
+</script></html>

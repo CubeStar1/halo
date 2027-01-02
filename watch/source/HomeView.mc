@@ -4,7 +4,7 @@ import Toybox.System;
 import Toybox.WatchUi;
 
 class HomeView extends WatchUi.View {
-    enum { ASK, QUICK, CHATS }
+    enum { ASK, CHATS, LENGTH }
 
     //! What START opens. UP and DOWN change it.
     var focus as Number = ASK;
@@ -27,8 +27,8 @@ class HomeView extends WatchUi.View {
         Ui.text(dc, 64, 238, Rez.Fonts.Regular28, Ui.MUTED, "Ask anything", Ui.LEFT);
         Ui.icon(dc, 335, 238, Rez.Drawables.Keyboard);
 
-        link(dc, 148, "Quick", focus == QUICK);
-        link(dc, 268, "Chats", focus == CHATS);
+        link(dc, 148, "Chats", focus == CHATS);
+        link(dc, 268, "Length", focus == LENGTH);
     }
 
     private function link(dc as Dc, x as Number, label as String, focused as Boolean) as Void {
@@ -52,12 +52,12 @@ class HomeView extends WatchUi.View {
     }
 
     function open(target as Number) as Void {
-        if (target == QUICK) {
-            Nav.quickAsks(WatchUi.SLIDE_LEFT);
-        } else if (target == CHATS) {
+        if (target == CHATS) {
             Nav.chats();
+        } else if (target == LENGTH) {
+            Nav.lengths();
         } else {
-            Nav.keyboard(null);
+            Nav.keyboard("");
         }
     }
 }
@@ -93,7 +93,7 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
         if (at[1] >= 188 && at[1] < 286) {
             _view.open(HomeView.ASK);
         } else if (at[1] >= 286) {
-            _view.open(at[0] < 208 ? HomeView.QUICK : HomeView.CHATS);
+            _view.open(at[0] < 208 ? HomeView.CHATS : HomeView.LENGTH);
         }
         return true;
     }
