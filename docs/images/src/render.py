@@ -18,7 +18,7 @@ for name in ("banner", "tour", "how-it-works"):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         subprocess.run([
             browser, "--headless", "--disable-gpu", "--no-first-run", f"--user-data-dir={profile}", "--hide-scrollbars",
-            "--force-device-scale-factor=2", "--window-size=1280,1400", "--default-background-color=00000000",
+            "--force-device-scale-factor=2", "--window-size=1280,2000", "--default-background-color=00000000",
             "--allow-file-access-from-files", f"--screenshot={out}", (SRC / f"{name}.html").as_uri(),
         ], check=True, capture_output=True, timeout=60)
     image = Image.open(out)

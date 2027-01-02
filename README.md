@@ -20,7 +20,7 @@
 Halo is a general AI chat app that runs on a Garmin watch. You type on the watch, a small server asks the model you choose, and the answer comes back formatted for a round screen.
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="Typing a question on the watch, reading the answer, then asking for more and scrolling" width="360">
+  <img src="docs/images/demo.gif" alt="Typing a question on the watch, reading the answer, tapping a suggested follow-up and scrolling back through the chat" width="360">
 </p>
 
 ## What it does
@@ -34,7 +34,7 @@ Halo is a general AI chat app that runs on a Garmin watch. You type on the watch
 - **Ask for almost nothing.** The only watch permission is internet access. Halo does not read health or activity data.
 
 <p align="center">
-  <img src="docs/images/tour.png" alt="Six screens: home, full keyboard, three-letter keyboard, a formatted answer, follow-up options and saved chats" width="100%">
+  <img src="docs/images/tour.png" alt="Nine screens: home, full keyboard, three-letter keyboard, a formatted answer, waiting for an answer, a long chat, suggested follow-ups, answer length and saved chats" width="100%">
 </p>
 
 ## How it works

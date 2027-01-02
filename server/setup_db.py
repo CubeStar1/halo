@@ -5,12 +5,15 @@ The SQLite file used on this PC gets its tables by itself.
 """
 
 import asyncio
+import os
 
 from halo.config import get_settings
 from halo.db import SCHEMA, Turso, open_database
 
 
 async def main() -> None:
+    # Not used here, and blank in the file from Vercel, which hides sensitive values.
+    os.environ["WATCH_TOKEN"] = "unused"
     db = open_database(get_settings())
     if not isinstance(db, Turso):
         raise SystemExit("TURSO_DATABASE_URL is not set")

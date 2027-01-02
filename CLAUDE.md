@@ -16,7 +16,7 @@ A general chat app on the owner's Forerunner 265 that talks to an AI model throu
 - The server runs on Vercel (Python, Mumbai) with a Turso database, since 2027-01-01. It ran on Cloudflare Workers with D1 for a day, but Python went over the free plan's 10 ms of CPU per request. On a PC it uses a SQLite file. Messages keep `user` and `assistant` roles.
 - The address is in `watch/server_url.txt` (git-ignored). Deploy with `npx vercel deploy --prod` in `server/`; pushing to GitHub does not deploy.
 - No Translate for now.
-- No Quick asks. Home has Chats and Length. Answer length is chosen on the watch (short, medium, long), the model suggests follow-up questions, and holding a chat deletes it. (Added 2027-01-01.)
+- No Quick asks. Home has Chats and Length. Answer length is chosen on the watch (short, medium, long), the model suggests follow-up questions, and holding a chat deletes it. (Added 2027-01-01; the owner has confirmed it all works on the real watch.)
 - Always use `uv` for Python setup and running.
 
 ## Architecture
